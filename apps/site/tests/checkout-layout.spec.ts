@@ -49,6 +49,9 @@ test('the first field is on the first screen, and nothing but the checkout is in
   await expect(page.locator('.ft')).toBeHidden();
   await expect(page.locator('.checkout-top')).toContainText('Delivery details');
   await expect(page.locator('.checkout-top')).toContainText('Step 1 of 3');
+  // The products come first, open (owner 2027-01-01). Folded, the form is right under the line.
+  await expect(cart(page).getByTestId('cart-line')).toBeInViewport({ ratio: 1 });
+  await cart(page).getByRole('button', { name: /1 product/ }).click();
   expect((await page.locator('#co-name').boundingBox())!.y).toBeLessThan(240);
   expect(await screens(page)).toBeLessThan(2);
   await expect(page.getByText('Ordering as a guest')).toBeVisible();
@@ -122,14 +125,15 @@ test('the tabs never flash, whether checkout is opened by a tap or by its addres
   expect(await flashes()).toEqual([]);
 });
 
-test('the cart is one line that opens, with the totals in it', async ({ page }) => {
-  await open(page);
+test('the products are open from the start, with the totals, and fold to one line', async ({ page }) => {
+  // The way he came: from the cart, by its button.
+  await page.goto('/en/cart');
+  await page.getByRole('link', { name: 'Continue to checkout' }).click();
+  await step(page, 0);
   const line = cart(page).getByRole('button', { name: /1 product/ });
-  await expect(line).toHaveAttribute('aria-expanded', 'false');
-  await expect(line).toContainText('1,500.00');
-  await expect(cart(page).getByTestId('cart-line')).toHaveCount(0);
-  await line.click();
   await expect(line).toHaveAttribute('aria-expanded', 'true');
+  await expect(line).toContainText('1,500.00');
+  await expect(cart(page).getByTestId('cart-line')).toBeInViewport({ ratio: 1 });
   await cart(page).getByRole('button', { name: 'One more' }).click();
   await expect(line).toContainText('3,000.00');
   await fill(page);
@@ -137,6 +141,14 @@ test('the cart is one line that opens, with the totals in it', async ({ page }) 
   await expect(cart(page).locator('.sum')).toContainText('Free');
   await cart(page).getByRole('button', { name: 'One less' }).click();
   await expect(cart(page).locator('.tot')).toContainText('1,575.00');
+  await next(page).click();
+  await step(page, 1);
+  // One line beside the ways to pay, which stay on the first screen; open again one step back, unless they folded it.
+  await expect(cart(page).getByTestId('cart-line')).toHaveCount(0);
+  await expect(page.locator('.pays')).toBeInViewport({ ratio: 1 });
+  await page.goBack();
+  await step(page, 0);
+  await expect(cart(page).getByTestId('cart-line')).toHaveCount(1);
   await line.click();
   await expect(cart(page).getByTestId('cart-line')).toHaveCount(0);
   await next(page).click();
@@ -146,7 +158,7 @@ test('the cart is one line that opens, with the totals in it', async ({ page }) 
   await expect(page.locator('.sum:visible .tot')).toContainText('1,575.00');
 });
 
-test('it opens by itself when something is sold out or a price changed', async ({ page, request }) => {
+test('folded, it says by itself what is sold out or what changed price', async ({ page, request }) => {
   await request.post(`${MOCK}/__mock/products/y30-headset`, { data: { stockBand: 'OUT_OF_STOCK' } });
   await page.goto('/en/checkout');
   await expect(cart(page).getByText('Sold out since you added it. Remove it to continue.')).toBeVisible();
@@ -154,6 +166,7 @@ test('it opens by itself when something is sold out or a price changed', async (
   await expect(page.locator('.checkout-action')).toContainText('Remove the sold-out products to continue.');
   await request.post(`${MOCK}/__mock/products/y30-headset`, { data: { stockBand: 'IN_STOCK' } });
   await open(page);
+  await cart(page).getByRole('button', { name: /1 product/ }).click();
   await expect(cart(page).getByTestId('cart-line')).toHaveCount(0);
   await fill(page);
   await next(page).click();
@@ -206,6 +219,9 @@ test('a signed-in buyer whose details are complete starts at the payment, and Ch
   await expect(card).toContainText('12 شارع عباس العقاد');
   await expect(page.getByText('rider@example.com').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Sign out/ })).toBeVisible();
+  // The payment is where they arrive, so the products are open here (owner 2027-01-01).
+  await expect(cart(page).getByTestId('cart-line')).toBeInViewport({ ratio: 1 });
+  await cart(page).getByRole('button', { name: /1 product/ }).click();
   expect(await screens(page)).toBeLessThan(1.5);
   await card.getByRole('button').first().click();
   await step(page, 0);
@@ -268,7 +284,6 @@ test('an empty cart and a closed shop keep the header and the tabs', async ({ pa
   await expect(page.getByText('Ordering as a guest')).toBeHidden();
   await request.post(`${MOCK}/__mock/config`, { data: { ordersOpen: true } });
   await open(page);
-  await cart(page).getByRole('button', { name: /1 product/ }).click();
   await cart(page).getByRole('button', { name: /Remove/ }).click();
   await expect(page.getByText('Your cart is empty.')).toBeVisible();
   await expect(page.locator('.hd')).toBeVisible();

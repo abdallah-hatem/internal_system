@@ -113,7 +113,8 @@ export function CheckoutSkeleton() {
       </div>
       <span className="placeholder only-desk mb-4 h-6" />
       <span className="placeholder only-desk mb-4 h-9 w-1/2" />
-      <div className="card placeholder mb-4 h-14 min-[900px]:h-20" />
+      {/* On a phone, as tall as the products' card with one product in it. */}
+      <div className="card placeholder mb-4 h-[355px] min-[900px]:h-20" />
       <div className="card skeleton-stack">
         {[1, 2, 3, 4].map(n => <span key={n} className="placeholder h-14" />)}
       </div>

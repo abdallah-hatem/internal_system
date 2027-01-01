@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/lib/api';
@@ -662,6 +662,23 @@ describe('checkout: what was typed comes back', () => {
 
 describe('checkout on a phone, layout A (owner 2026-12-24)', () => {
   const saved = { name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street', email: 'me@example.com' };
+
+  it('the products are open from the start, with their total, and stay folded once folded', async () => {
+    const user = userEvent.setup();
+    const { container } = renderIntl(<CheckoutForm config={config} initial={saved} />, 'en');
+    const card = container.querySelector<HTMLElement>('.checkout-cart')!;
+    // While the prices are on their way the total has its place already: nothing under it may jump.
+    expect(card.querySelector('.tot .placeholder')).toBeInTheDocument();
+    expect(card).not.toHaveTextContent('0.00');
+    expect(await within(card).findByRole('link', { name: 'Y30 Headset' })).toBeInTheDocument();
+    expect(card.querySelector('.tot .placeholder')).toBeNull();
+    const line = card.querySelector('button')!;
+    expect(line).toHaveAttribute('aria-expanded', 'true');
+    await user.click(line);
+    expect(line).toHaveAttribute('aria-expanded', 'false');
+    await user.type(screen.getByRole('textbox', { name: /City/ }), ' 2');
+    expect(within(card).queryByRole('link', { name: 'Y30 Headset' })).toBeNull();
+  });
 
   it('prices that could not be read are no amount, not 0.00', async () => {
     vi.mocked(api.product).mockRejectedValue(new ApiError('NETWORK', 'offline', 0));

@@ -278,14 +278,17 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     if (f === 'phone' && refused?.code === 'SHOP_TOO_MANY_WAITING') return t('field.tooManyWaiting');
     return f === 'governorate' && input.governorate && !govName ? t('field.governorate') : errors[f];
   };
-  // The phone's one line for the cart. It opens by itself when something in it needs the buyer.
+  // The phone's card for the cart: open on the step they arrive at (owner 2027-01-01), one line on the next, where it would
+  // push the ways to pay off the screen. Theirs to open and fold. It opens by itself when something in it needs them.
   const need = soldOut.length > 0 ? 'soldOut' : changed ? 'price' : null;
-  const [cartOpen, setCartOpen] = useState(false);
+  const [cartSet, setCartSet] = useState<{ [step: number]: boolean }>({});
   const [needSeen, setNeedSeen] = useState<typeof need>(null);
   if (need !== needSeen) {
     setNeedSeen(need);
-    if (need) setCartOpen(true);
+    if (need) setCartSet({ 0: true, 1: true });
   }
+  // Nothing in it when the prices could not be read: the way to read them again is beside the button.
+  const cartShown = (cartSet[step] ?? step === first) && (loading || priced.length > 0);
 
   // On a phone the note and the e-mail are one line each until they are wanted. One that holds text or a mistake is open;
   // a signed-in shopper's e-mail is the other way round, needed but nearly always there already.
@@ -344,7 +347,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     <div className="sum">
       <div>
         <span>{t('checkout.subtotal')}</span>
-        <Money amount={fromPiastres(subtotal)} />
+        {amount(subtotal)}
       </div>
       <div>
         {fee && govName ? <span>{t('checkout.delivery', { place: pick(locale, govName.nameEn, govName.nameAr) })}</span> : <span>{t('checkout.deliveryPick')}</span>}
@@ -352,11 +355,11 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       </div>
       <div className="tot">
         <span>{t(fee ? 'checkout.total' : 'performance.subtotal')}</span>
-        <Money amount={fromPiastres(total)} />
+        {amount(total)}
       </div>
     </div>
   );
-  const freeGap = gap !== null && !loading && <p className="hint">{t('cart.freeGap', { amount: `${formatAmount(fromPiastres(gap))} ${cur}` })}</p>;
+  const freeGap = gap !== null && !loading && priced.length > 0 && <p className="hint">{t('cart.freeGap', { amount: `${formatAmount(fromPiastres(gap))} ${cur}` })}</p>;
   // The pin of their last order is asked about beside the payment too, where a signed-in buyer starts.
   const askPin = !!initialPin || (!!pin && !pin.confirmed);
   const comma = locale === 'ar' ? '، ' : ', ';
@@ -369,16 +372,16 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       <CheckoutTop step={step} brand={pick(locale, config.brandNameEn, config.brandNameAr)} busy={submitting} onBack={() => { if (!steps.back()) toCart(); }} />
       {step < 2 && (
         <div className="card only-ph checkout-cart">
-          <button type="button" aria-expanded={cartOpen} aria-controls={cartOpen ? 'co-cart' : undefined} onClick={() => setCartOpen(!cartOpen)}>
+          <button type="button" aria-expanded={cartShown} aria-controls={cartShown ? 'co-cart' : undefined} onClick={() => setCartSet((was) => ({ ...was, [step]: !cartShown }))}>
             <Icon name="cart" />
             {lines.length > 0 && <span>{t('performance.productCount', { count: lines.length })}</span>}
             {amount(subtotal)}
             <Icon name="caretDown" weight="bold" />
           </button>
-          {cartOpen && (
+          {cartShown && (
             <div id="co-cart">
               {loading ? <LinesSkeleton count={lines.length} /> : <CartLines items={priced} />}
-              {priced.length > 0 && totals}
+              {totals}
               {freeGap}
             </div>
           )}

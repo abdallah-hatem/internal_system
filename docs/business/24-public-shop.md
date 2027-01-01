@@ -130,8 +130,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   - The shop's header, tabs and (since 2026-12-27) footer give way to one line at the top: back (one step, and from the first step to the cart), the
     step and "Step 1 of 3", and the logo. Language and theme are not offered there. An empty cart or a closed shop keeps
     the header and the tabs.
-  - The cart is one line with the subtotal. It opens to the products, quantities and totals, and by itself when something
-    is sold out or a price changed. The totals are also on the last step, before the order is placed.
+  - The cart is a card with the products, quantities and totals. **DECIDED 2027-01-01** (owner: "it should be open by
+    default"): it is open on the step the buyer arrives at, and they can fold it to one line with the subtotal. GUESS: on the
+    payment step that follows it starts as one line, so the ways to pay stay on the first screen. Folded, it opens by itself
+    when something is sold out or a price changed. The totals are also on the last step, before the order is placed.
   - The note and a guest's optional e-mail are one line each until tapped; one holding text or a mistake is open.
   - A signed-in buyer whose details are complete (kept in their account, or from their last order), for a governorate we
     deliver to, starts at the payment with those details shown and a Change link; anything missing or wrong, and they start at

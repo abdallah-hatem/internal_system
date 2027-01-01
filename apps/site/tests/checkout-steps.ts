@@ -9,7 +9,7 @@ export async function advancePhone(page: Page, from: 0 | 1) {
   await expect(form).toHaveAttribute('data-step', String(from + 1));
 }
 
-/** On a phone the cart is one line, and the optional e-mail another, until they are opened. */
+/** On a phone the products may be folded to one line; the optional e-mail is one until it is opened. */
 export async function openCart(page: Page) {
   const line = page.locator('.checkout-cart > button');
   // The page arrives in a hidden part and is then shown (GitHub, 2026-12-31), and the cart is read from this browser

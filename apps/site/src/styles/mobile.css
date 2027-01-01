@@ -214,6 +214,10 @@
   .checkout-cart > button > .money { font-size: 19px; }
   .checkout-cart > div { border-top: 1px solid var(--line); padding-block: 12px 14px; }
   .checkout-cart .sum .tot .money { font-size: 26px; }
+  /* As tall as what comes in their place, so nothing under the card moves. */
+  .checkout-cart .shop-loading .line > .grid { min-height: 60px; }
+  .checkout-cart .sum .shop-loading { display: flex; align-items: center; align-self: center; height: 32px; }
+  .checkout-cart .sum .tot .shop-loading { height: 41.6px; }
   .checkout-page .checkout-identity { order: -6; margin: -6px 2px; padding: 0; gap: 0 12px; background: none; border: 0; font-size: 14px; color: var(--mut); }
   .checkout-identity :is(.ic,p) { display: none; }
   /* Grown to the room there is: Safari measures a shrunk one a hair too narrow and breaks the e-mail. */
