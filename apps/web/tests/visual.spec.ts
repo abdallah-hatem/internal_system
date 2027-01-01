@@ -125,6 +125,10 @@ test.beforeAll(async ({ request }) => {
       END LOOP;
     END $$;
   `);
+  // An order's number carries the year it was made in, from the same clock: on
+  // 1 January 2027 ORD-2026-00002 became ORD-2027-00002 and six pictures failed
+  // with nothing changed in the office (CI run 53176246172).
+  psqlQuery(`UPDATE sale_orders SET "orderNo" = regexp_replace("orderNo", '^ORD-[0-9]{4}-', 'ORD-${SEEDED_AT.slice(0, 4)}-')`);
 });
 
 test.beforeEach(async ({ page }) => {
