@@ -572,6 +572,9 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
 
 ## Money and partners
 
+- Before asking the owner who paid something, when or at what rate, search his earlier messages, `docs/build-log/` and §18: he was
+  asked three times for facts he had given ("did not i tell then ...??", "????"). Name each cost with its cycle, not "the
+  cycle 1 and cycle 3 costs". — 2027-01-01
 - A cost is paid from the accounts of the partners who have money there; nobody is pushed to pay extra on the spot to
   stay level. The Equal shares card keeps who put in more or less, and it evens up on later costs. I had advised asking
   the partner who is behind for new money on one shipping payment; the owner: "will be taken from me fares and shady …
