@@ -26,6 +26,9 @@
   /* Owner 2026-12-24, "A for all go": the row of banners, the products, then the categories. */
   .home-flow { display: flex; flex-direction: column; }
   .home-flow .home-best { order: -1; padding-block-start: 14px; }
+  /* The categories come first in the page and second on a phone. A page arriving in parts drew them, then pushed them down
+     when the products came. They wait until all of the row is here: what follows it has been read. */
+  .home-flow:not(:has(+ *)) > .sec:not(.home-best) { display: none; }
   .promos-swipe { padding-block: 14px 0; }
   .promos-swipe .promo-grid { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -18px; padding-inline: 18px; scroll-padding-inline: 18px; }
   .promos-swipe .promo { flex: 0 0 min(86%,360px); scroll-snap-align: start; max-height: none; }
