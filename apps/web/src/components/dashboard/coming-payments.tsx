@@ -52,6 +52,8 @@ export const openBillHere = (id: string) => (e: MouseEvent) => {
 const ROW =
   'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3 @[44rem]:grid-cols-[2.25rem_minmax(0,1fr)_9rem_11rem_4.5rem] @[44rem]:gap-x-4';
 const FIGURES = 'grid grid-cols-2 gap-x-4 gap-y-3 pb-4 @[44rem]:grid-cols-4';
+/** A customer's down payment is not the partners' money: said under a figure, never in it. */
+const UNDER = 'mt-0.5 text-xs text-muted-foreground';
 /** As many lines as the card shows before "Show all": the soonest come first. */
 const SHOWN = 6;
 
@@ -68,6 +70,8 @@ export function ComingPayments() {
   const { formatNumber } = useNumberFormat();
   const rows = data?.rows ?? [];
   const short = Number(data?.afterEgp) < 0;
+  const down = Number(data?.downPaymentsEgp) > 0;
+  const plain = (v: string) => <b className="font-semibold text-card-foreground"><bdi dir="ltr">{formatNumber(Math.abs(Number(v)), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi></b>;
 
   return (
     <section
@@ -100,6 +104,12 @@ export function ComingPayments() {
               <div key={i}>
                 <SkeletonText size="xs" className="w-20" />
                 <Skeleton className="mt-1 h-7 w-28" />
+                {/* The down payments' line, unseen: it wraps as the real one will, so the list does not move when it comes. */}
+                {i > 1 && (
+                  <p aria-hidden="true" className={cn(UNDER, 'invisible')}>
+                    {t.rich(i === 2 ? 'downPayments' : 'withThem', { amount: () => plain('100000') })}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -135,13 +145,21 @@ export function ComingPayments() {
           <dl className={FIGURES}>
             <Figure testId="coming-owed" label={t('toPay')} value={data.owedEgp} />
             <Figure testId="coming-expected" label={t('expected')} value={data.expectedEgp} />
-            <Figure testId="coming-accounts" label={t('inAccounts')} value={data.accountsEgp} />
+            <Figure testId="coming-accounts" label={t('inAccounts')} value={data.accountsEgp}>
+              {down && <dd data-testid="coming-down" className={UNDER}>{t.rich('downPayments', { amount: () => plain(data.downPaymentsEgp) })}</dd>}
+            </Figure>
             <Figure
               testId="coming-after"
               label={short ? t('short') : t('leftAfter')}
               value={data.afterEgp.replace(/^-/, '')}
               className={short ? 'text-destructive' : 'text-success'}
-            />
+            >
+              {down && (
+                <dd data-testid="coming-after-with" className={UNDER}>
+                  {t.rich(short && Number(data.afterWithDownPaymentsEgp) >= 0 ? 'leftWithThem' : 'withThem', { amount: () => plain(data.afterWithDownPaymentsEgp) })}
+                </dd>
+              )}
+            </Figure>
           </dl>
           {data.missingRate && (
             <p data-testid="coming-no-rate" className="-mt-1 pb-3 text-xs font-medium text-destructive">{t('noRateNote')}</p>
@@ -179,13 +197,14 @@ export function ComingPayments() {
   );
 }
 
-function Figure({ testId, label, value, className }: { testId: string; label: string; value: string; className?: string }) {
+function Figure({ testId, label, value, className, children }: { testId: string; label: string; value: string; className?: string; children?: ReactNode }) {
   return (
     <div data-testid={testId} className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={cn('font-display text-2xl leading-8 font-bold tabular-nums text-card-foreground', className)}>
         <Money value={value} currencyClassName="text-xs font-semibold" />
       </dd>
+      {children}
     </div>
   );
 }

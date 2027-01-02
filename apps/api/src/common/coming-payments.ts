@@ -47,11 +47,14 @@ export function sortComing(rows: readonly ComingRow[]): ComingRow[] {
  * What is owed and what is only expected, apart, in pounds at today's rates,
  * beside what the partners' accounts hold. A currency with no rate is in
  * neither sum, and `missingRate` says so rather than counting it as nothing.
+ * The customers' down payments (§7c) are cash we hold that is still theirs, so
+ * they stand apart: what would be left with them is its own figure.
  */
 export function sumComing(
   rows: readonly ComingRow[],
   rates: ReadonlyMap<string, Prisma.Decimal>,
   accountsEgp: Prisma.Decimal,
+  downPaymentsEgp: Prisma.Decimal,
 ) {
   let owed = new Prisma.Decimal(0);
   let expected = new Prisma.Decimal(0);
@@ -68,12 +71,16 @@ export function sumComing(
     if (r.estimate) expected = expected.add(egp);
     else owed = owed.add(egp);
   }
+  const after = accountsEgp.sub(owed).sub(expected);
   return {
     owedEgp: owed.toFixed(2),
     expectedEgp: expected.toFixed(2),
     accountsEgp: accountsEgp.toFixed(2),
     /** What the accounts hold once all of it is paid; below zero, what is short. */
-    afterEgp: accountsEgp.sub(owed).sub(expected).toFixed(2),
+    afterEgp: after.toFixed(2),
+    downPaymentsEgp: downPaymentsEgp.toFixed(2),
+    /** The same, if the customers' money is used as well. */
+    afterWithDownPaymentsEgp: after.add(downPaymentsEgp).toFixed(2),
     missingRate,
   };
 }

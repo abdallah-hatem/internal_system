@@ -41,7 +41,7 @@ const COLLECT = { totalOwed: '900.00', totalOverdue: '42.50', customers: 3, rows
 const CLEAR = { totalOwed: '0.00', totalOverdue: '0.00', customers: 0, rows: [] };
 
 type Answer = unknown | Error | 'pending';
-const QUIET = { rows: [], owedEgp: '0.00', expectedEgp: '0.00', accountsEgp: '0.00', afterEgp: '0.00', missingRate: false };
+const QUIET = { rows: [], owedEgp: '0.00', expectedEgp: '0.00', accountsEgp: '0.00', afterEgp: '0.00', downPaymentsEgp: '0.00', afterWithDownPaymentsEgp: '0.00', missingRate: false };
 const answers: { dash: Answer; collect: Answer; top: Answer; coming: Answer } = { dash: KPIS, collect: COLLECT, top: [], coming: QUIET };
 beforeEach(() => {
   auth.name = 'Omar';

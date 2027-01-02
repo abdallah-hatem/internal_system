@@ -103,18 +103,22 @@ describe('what is still to pay, added up (§12)', () => {
       row({ id: 'b', kind: 'ONWARD_FREIGHT', estimate: true }),
       row({ id: 'c', kind: 'BILL', amount: '645.00', currency: 'EGP' }),
     ];
-    expect(sumComing(rows, rates, D('95512.07'))).toEqual({
+    expect(sumComing(rows, rates, D('95512.07'), D(0))).toEqual({
       owedEgp: '29705.60',
       expectedEgp: '29060.60',
       accountsEgp: '95512.07',
       afterEgp: '36745.87',
+      downPaymentsEgp: '0.00',
+      afterWithDownPaymentsEgp: '36745.87',
       missingRate: false,
     });
   });
 
   it('short is below zero; nothing to pay leaves the accounts as they are', () => {
-    expect(sumComing([row({})], rates, D(1000)).afterEgp).toBe('-28060.60');
-    expect(sumComing([], rates, D(1000))).toMatchObject({
+    expect(sumComing([row({})], rates, D(1000), D(0)).afterEgp).toBe(
+      '-28060.60',
+    );
+    expect(sumComing([], rates, D(1000), D(0))).toMatchObject({
       owedEgp: '0.00',
       afterEgp: '1000.00',
       missingRate: false,
@@ -122,8 +126,19 @@ describe('what is still to pay, added up (§12)', () => {
   });
 
   it('a currency with no rate is said, never counted as nothing', () => {
-    const s = sumComing([row({ currency: 'CNY' }), row({})], rates, D(0));
+    const s = sumComing([row({ currency: 'CNY' }), row({})], rates, D(0), D(0));
     expect(s).toMatchObject({ owedEgp: '29060.60', missingRate: true });
+  });
+
+  it("the customers' down payments stand beside the partners' money, never in it", () => {
+    expect(
+      sumComing([row({})], rates, D('10000.50'), D('100000')),
+    ).toMatchObject({
+      accountsEgp: '10000.50',
+      afterEgp: '-19060.10',
+      downPaymentsEgp: '100000.00',
+      afterWithDownPaymentsEgp: '80939.90',
+    });
   });
 
   it('late first, then by day, then what has no day, guesses last', () => {

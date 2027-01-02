@@ -57,7 +57,7 @@ const rent = (over: Partial<Bill> = {}): Bill => ({
   nextDueOn: dayFrom(2), thenOn: dayFrom(33), remindDaysBefore: 3, due: true, late: false, ...over,
 });
 const comingOf = (rows: Partial<ComingRow>[], over: Partial<ComingData> = {}): ComingData => ({
-  rows: rows as ComingRow[], owedEgp: '29705.60', expectedEgp: '29060.60', accountsEgp: '95500.00', afterEgp: '36733.80', missingRate: false, ...over,
+  rows: rows as ComingRow[], owedEgp: '29705.60', expectedEgp: '29060.60', accountsEgp: '95500.00', afterEgp: '36733.80', downPaymentsEgp: '0.00', afterWithDownPaymentsEgp: '36733.80', missingRate: false, ...over,
 });
 
 beforeEach(() => {
@@ -303,6 +303,30 @@ describe('the Coming payments card', () => {
     expect(after.textContent).toContain('1,250.50');
     expect(after.textContent).not.toContain('-');
     expect(screen.getByTestId('coming-no-rate')).toBeTruthy();
+  });
+
+  it('down payments: said under the accounts, and what they change under what is short', async () => {
+    state.coming = comingOf(ROWS, { accountsEgp: '95512.07', afterEgp: '-154219.68', downPaymentsEgp: '100000.00', afterWithDownPaymentsEgp: '-54219.68' });
+    show(<ComingPayments />);
+    const accounts = await screen.findByTestId('coming-accounts');
+    expect(accounts.querySelector('dd')!.textContent).toContain('95,512.07');
+    expect(within(accounts).getByTestId('coming-down').textContent).toBe('+ 100,000.00 customers’ down payments');
+    expect(screen.getByTestId('coming-after').textContent).toContain('154,219.68');
+    expect(screen.getByTestId('coming-after-with').textContent).toBe('54,219.68 if you use them');
+  });
+
+  it('enough only with the down payments: says what would be left, not a second shortage', async () => {
+    state.coming = comingOf(ROWS, { afterEgp: '-1250.50', downPaymentsEgp: '2000.00', afterWithDownPaymentsEgp: '749.50' });
+    show(<ComingPayments />);
+    expect((await screen.findByTestId('coming-after-with')).textContent).toBe('749.50 left if you use them');
+  });
+
+  it.each(['0.00', '-5.00', undefined])('no down payments (%s): the card says nothing of them', async (downPaymentsEgp) => {
+    state.coming = comingOf(ROWS, { downPaymentsEgp } as Partial<ComingData>);
+    show(<ComingPayments />);
+    await screen.findByTestId('coming-after');
+    expect(screen.queryByTestId('coming-down')).toBeNull();
+    expect(screen.queryByTestId('coming-after-with')).toBeNull();
   });
 
   it('nothing to pay says so only when the server said it; a failure offers Try again', async () => {

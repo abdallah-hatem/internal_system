@@ -48,6 +48,9 @@ export interface ComingData {
   expectedEgp: string;
   accountsEgp: string;
   afterEgp: string;
+  /** Customers' money with us (§7c): cash we hold, still theirs, so never in `accountsEgp`. */
+  downPaymentsEgp: string;
+  afterWithDownPaymentsEgp: string;
   missingRate: boolean;
 }
 

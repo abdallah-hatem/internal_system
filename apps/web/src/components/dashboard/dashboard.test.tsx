@@ -43,7 +43,7 @@ const KPIS = {
   month: { from: '2026-10-01', to: '2026-10-23', revenue: 123.45, collected: 67.8, netProfit: -9.5, expenses: 21.25 },
 };
 
-const NOTHING_COMING = { rows: [], owedEgp: '0.00', expectedEgp: '0.00', accountsEgp: '0.00', afterEgp: '0.00', missingRate: false };
+const NOTHING_COMING = { rows: [], owedEgp: '0.00', expectedEgp: '0.00', accountsEgp: '0.00', afterEgp: '0.00', downPaymentsEgp: '0.00', afterWithDownPaymentsEgp: '0.00', missingRate: false };
 
 beforeEach(() => {
   auth.role = 'CORE_PARTNER';

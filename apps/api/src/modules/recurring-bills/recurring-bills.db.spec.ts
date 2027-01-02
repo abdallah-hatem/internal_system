@@ -527,4 +527,64 @@ suite('repeating bills and coming payments (Postgres)', () => {
     const { data } = await coming.read(addDays(today, 1));
     expect(data.rows.filter((r) => r.kind === 'BILL')).toHaveLength(2);
   });
+
+  it('a down payment is said beside the accounts until an order takes it, it is given back or it is reversed', async () => {
+    const read = async () => (await coming.read()).data;
+    const was = await read();
+    const held = async () =>
+      Number((await read()).downPaymentsEgp) - Number(was.downPaymentsEgp);
+    const customer = await prisma.customer.create({
+      data: { type: 'B2B', displayName: 'Pays before he buys' },
+    });
+    const pay = (amount: number, currency = 'EGP') =>
+      prisma.payment.create({
+        data: {
+          customerId: customer.id,
+          amount,
+          currency,
+          receivedOn: new Date(`${today}T00:00:00Z`),
+        },
+      });
+    const first = await pay(1000.5);
+    await pay(70, 'USD');
+    const now = await read();
+    expect(await held()).toBe(1000.5);
+    expect(now.accountsEgp).toBe(was.accountsEgp);
+    expect(now.afterEgp).toBe(was.afterEgp);
+    expect(Number(now.afterWithDownPaymentsEgp)).toBeCloseTo(
+      Number(now.afterEgp) + Number(now.downPaymentsEgp),
+      2,
+    );
+
+    const order = await prisma.saleOrder.create({
+      data: {
+        orderNo: `DP-${randomUUID().slice(0, 8)}`,
+        customerId: customer.id,
+        channel: 'B2B',
+        status: 'CONFIRMED',
+        currency: 'EGP',
+        subtotal: 400,
+        total: 400,
+        outstanding: 0,
+      },
+    });
+    await prisma.paymentAllocation.create({
+      data: { paymentId: first.id, saleOrderId: order.id, amount: 400 },
+    });
+    expect(await held()).toBe(600.5);
+    await prisma.balanceGiveBack.create({
+      data: {
+        customerId: customer.id,
+        amount: 100,
+        givenOn: new Date(`${today}T00:00:00Z`),
+        parts: { create: { paymentId: first.id, amount: 100 } },
+      },
+    });
+    expect(await held()).toBe(500.5);
+    await prisma.payment.update({
+      where: { id: first.id },
+      data: { status: 'REVERSED' },
+    });
+    expect(await held()).toBe(0);
+  });
 });

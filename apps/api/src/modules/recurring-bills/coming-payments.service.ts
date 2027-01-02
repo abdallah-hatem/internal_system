@@ -9,6 +9,7 @@ import {
   sumComing,
   type ComingRow,
 } from '../../common/coming-payments';
+import { customersMoney } from '../../common/customer-credit';
 import { expectedLegs } from '../../common/cycle-routes';
 import { businessToday } from '../../common/dates';
 import { evaluateSchedule } from '../../common/instalment-schedule';
@@ -46,13 +47,15 @@ export class ComingPaymentsService {
   ) {}
 
   async read(today = businessToday()) {
-    const [costs, freight, lenders, bills, balances] = await Promise.all([
-      this.costs.unpaid(),
-      this.freight(),
-      this.lenders(today),
-      this.bills.list(),
-      accountBalances(this.prisma),
-    ]);
+    const [costs, freight, lenders, bills, balances, downPayments] =
+      await Promise.all([
+        this.costs.unpaid(),
+        this.freight(),
+        this.lenders(today),
+        this.bills.list(),
+        accountBalances(this.prisma),
+        customersMoney(this.prisma),
+      ]);
     const ahead = addDays(today, BILL_AHEAD_DAYS);
     const rows: ComingRow[] = [
       ...costs,
@@ -89,7 +92,7 @@ export class ComingPaymentsService {
               : null,
           };
         }),
-        ...sumComing(rows, rates, accounts),
+        ...sumComing(rows, rates, accounts, downPayments),
       },
     };
   }

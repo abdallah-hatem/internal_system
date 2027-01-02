@@ -241,7 +241,9 @@ the tile layouts, the order and the phone's "See more" of 2026-11-06 and 2026-10
   yet there is no line. Pounds are at today's rates; a currency with no rate is in no total, and the card says so. Late first, then by
   day, then what has no day (oldest cycle first), guesses last; the first six show, with "Show all" for the rest. Above them, four figures: to pay, expected (about), in the
   partners' accounts, and what is left after both, or "Short by" when it is not enough. A line opens the place it is paid at; a bill opens
-  its own window. "Repeating bills" lists them, to add, change, pay or stop. In **Needs attention** only a bill whose notice has started: freight left and guesses
+  its own window. **Customers' down payments (owner 2027-01-02: "why not include the 100k"; design A of three: "go A finish and ship").** Money customers
+  have with us (§7c) is cash we hold that is still theirs, so it is never in the accounts' figure: it is said under it, and under
+  "Left after" or "Short by" what that becomes if it is used. With none, nothing is said. "Repeating bills" lists them, to add, change, pay or stop. In **Needs attention** only a bill whose notice has started: freight left and guesses
   are for planning. GUESSES: the 31 days, the last handover's price, today's rates, partners only.
 - **Each figure has one place.** Low stock and owed to lenders at zero are rows under Right now, reading
   zero. A lender's currency with no rate still needs attention, though it adds nothing to the pounds.
