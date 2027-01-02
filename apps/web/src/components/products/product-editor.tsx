@@ -136,7 +136,7 @@ export function ProductEditor({ record, preview = false, prices }: {
     oldPriceEgp: oldPrice > 0 ? oldPrice.toFixed(2) : null,
     badgeEn: record?.websiteBadgeEn ?? null,
     badgeAr: record?.websiteBadgeAr ?? null,
-    images: [...images, ...external].slice(0, 4),
+    images: [...images, ...external],
     priceEgp: price > 0 ? price.toFixed(2) : undefined,
   };
   const validFeatures = (v: string[]) =>

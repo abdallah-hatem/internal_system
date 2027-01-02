@@ -248,6 +248,37 @@ describe('the standalone product editor', () => {
     expect(state.put).not.toHaveBeenCalled();
   });
 
+  it('previews every picture the store would show, the main one first', async () => {
+    state.role = 'CORE_PARTNER';
+    const saved = LISTS['/files/products/prod-1'];
+    LISTS['/files/products/prod-1'] = [1, 2, 3, 4, 5, 6].map((n) => ({
+      id: `f-${n}`, objectKey: `k/${n}.webp`, isPrimary: n === 2,
+      derivatives: [{ variant: 'CARD', objectKey: `k/${n}-card.webp` }],
+    }));
+    Object.assign(product, { websiteGalleryUrls: ['https://pictures.example/7.webp'] });
+    try {
+      wrap(<ProductEditorPage productId="prod-1" />);
+      await screen.findByDisplayValue(product.name);
+      const sent: string[][] = [];
+      // The frame is opened again once the photos are read, so each try speaks to the one on screen.
+      await waitFor(() => {
+        const frame = screen.getByTitle(en.productEditor.preview) as HTMLIFrameElement;
+        vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation((message: { product: { images: string[] } }) => {
+          sent.push(message.product.images.map((url) => url.split('/').at(-1)!));
+        });
+        fireEvent(window, new MessageEvent('message', {
+          data: { type: 'sf:preview-ready' }, source: frame.contentWindow, origin: 'http://localhost:3002',
+        }));
+        expect(sent.at(-1)).toEqual([
+          '2-card.webp', '1-card.webp', '3-card.webp', '4-card.webp', '5-card.webp', '6-card.webp', '7.webp',
+        ]);
+      });
+    } finally {
+      LISTS['/files/products/prod-1'] = saved;
+      Reflect.deleteProperty(product, 'websiteGalleryUrls');
+    }
+  });
+
   it('saves to the opened product and returns to its details', async () => {
     state.role = 'CORE_PARTNER';
     state.query = 'from=details';
