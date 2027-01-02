@@ -768,7 +768,7 @@
     "noRefundsTitle": "No refunds from the supplier",
     "noRefundsHint": "Money the supplier pays back for short or damaged goods is recorded here.",
     "changeRate": "Change rate",
-    "changeRateHint": "<name></name> was entered at {rate}. Its goods and every cost in pounds follow the rate you save.",
+    "changeRateHint": "<name></name> was entered at {rate}. The cost of its goods in pounds follows the rate you save. Shipping keeps its own rate.",
     "rateFor": "1 {currency} in EGP",
     "rateDraft": "Can change while the order is a draft.",
     "rateChanged": "Rate changed",

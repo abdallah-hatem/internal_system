@@ -58,7 +58,7 @@ dashboard's Coming payments included.
 | | | Status |
 |---|---|---|
 | When | The order is a draft and its cycle is still buying (PLANNING, FUNDING, PURCHASING). Once the cycle leaves Purchasing the order is confirmed and its rate is locked (`PO_RATE_LOCKED`). | DECIDED |
-| What follows it | Every cost of the cycle in pounds: each reads the order's rate when asked. A payment already recorded keeps the rate of its own day. | DECIDED |
+| What follows it | The cost of the order's goods in pounds, wherever it is shown: each place reads the order's rate when asked. A shipping leg has a rate of its own, changed on the leg; a payment already recorded keeps the rate of its own day. | DECIDED |
 | The rate | Above zero, at most four decimals. An order in pounds has none to change. | as for every rate |
 | Too low | Not below what the supplier already refunded on it (`PO_RATE_BELOW_REFUNDS`), and not lowered at all while a friend's payment stands on the cycle (`PO_RATE_FRIEND_PAID`, §18); a higher rate is fine. | GUESS |
 | Who, and the record | A core partner. The old and new rate are in the audit log; nobody is notified. | GUESS (no notification) |
