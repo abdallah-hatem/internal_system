@@ -12,6 +12,8 @@ import {
   businessToday,
 } from '../../common/dates';
 import { lockCycle } from '../../common/shipment-load';
+import { parseRateToEgp } from '../../common/fx-rate';
+import { STANDING_FINANCING } from '../../common/lender-debt';
 import { COUNTING_REFUND, refundEgp } from '../../common/loss-refunds';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -105,6 +107,9 @@ function assertCycleOpen(status: string) {
     );
   }
 }
+
+/** Above any real rate, and well inside the column: a slip of the keyboard, not a rate. */
+const RATE_MAX = 100_000;
 
 /** A rate is what one unit costs in EGP. Zero or less is not a rate. */
 function assertRate(rate: number) {
@@ -540,6 +545,118 @@ export class PurchasesService {
     );
 
     return { data: item };
+  }
+
+  /**
+   * PUT /purchases/:id/rate — the rate of an order still in draft (§15, owner
+   * 2027-01-02): entered at an estimate, corrected once the money is paid.
+   *
+   * Every cost reads the order's rate when it is asked for, so nothing else is
+   * rewritten here; payments keep the rate of their own day. Once the order is
+   * confirmed its goods are costed at this rate, and it no longer changes.
+   */
+  async changeRate(id: string, value: unknown, actorId: string) {
+    if (!isUuid(id)) throw notFound('purchaseOrder');
+    const rate = parseRateToEgp(value);
+    if (!rate) {
+      throw badRequest(
+        'RATE_NOT_POSITIVE',
+        'An exchange rate must be greater than zero.',
+      );
+    }
+    if (rate.gt(RATE_MAX)) {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        `An exchange rate is at most ${RATE_MAX}.`,
+        { fields: 'fxRateToEgp' },
+      );
+    }
+    const found = await this.prisma.purchaseOrder.findUnique({
+      where: { id },
+      select: { cycleId: true },
+    });
+    if (!found) throw notFound('purchaseOrder');
+
+    const data = await this.prisma.$transaction(async (tx) => {
+      // The cycle's lock: a status change confirms its drafts under the same one.
+      await lockCycle(tx, found.cycleId);
+      const po = await loadRefundOrder(tx, id);
+      if (po.status !== 'DRAFT') {
+        throw badRequest(
+          'PO_RATE_LOCKED',
+          `${po.reference} is confirmed, so its rate no longer changes.`,
+          { reference: po.reference },
+        );
+      }
+      assertCycleOpen(po.cycle.status);
+      if (po.currency === 'EGP') {
+        throw badRequest(
+          'BASE_CURRENCY_RATE_FIXED',
+          'EGP is the base currency — its rate is 1 by definition and cannot be changed.',
+          { currency: 'EGP' },
+        );
+      }
+      if (rate.lt(po.fxRateToEgp))
+        await this.assertRateCoversMoney(tx, po, rate);
+
+      const updated = await tx.purchaseOrder.update({
+        where: { id },
+        data: { fxRateToEgp: rate, version: { increment: 1 } },
+      });
+      await this.audit.log(
+        {
+          actorUserId: actorId,
+          action: 'UPDATE',
+          entityType: 'PurchaseOrder',
+          entityId: id,
+          beforeJson: { fxRateToEgp: po.fxRateToEgp.toString() },
+          afterJson: { fxRateToEgp: updated.fxRateToEgp.toString() },
+        },
+        tx,
+      );
+      return updated;
+    });
+    return { data };
+  }
+
+  /**
+   * A lower rate makes the order worth fewer pounds. It may not go below what
+   * the supplier already gave back on it, nor be lowered while a friend's
+   * payment stands on the cycle: his is capped at the cycle's cost (§18).
+   */
+  private async assertRateCoversMoney(
+    tx: Db,
+    po: Awaited<ReturnType<typeof loadRefundOrder>>,
+    rate: Prisma.Decimal,
+  ) {
+    const orderEgp = po.items
+      .reduce((s, i) => s.add(D(i.lineTotal)), D(0))
+      .mul(rate);
+    const refundedEgp = po.supplierRefunds.reduce(
+      (s, r) => s.add(refundEgp(r)),
+      D(0),
+    );
+    if (refundedEgp.gt(orderEgp)) {
+      throw badRequest(
+        'PO_RATE_BELOW_REFUNDS',
+        `At that rate ${po.reference} is worth ${formatMoney(orderEgp)} EGP, less than the ${formatMoney(refundedEgp)} EGP already refunded on it.`,
+        {
+          reference: po.reference,
+          order: formatMoney(orderEgp),
+          refunded: formatMoney(refundedEgp),
+        },
+      );
+    }
+    const friendPaid = await tx.lenderFinancing.count({
+      where: { cycleId: po.cycleId, ...STANDING_FINANCING },
+    });
+    if (friendPaid > 0) {
+      throw badRequest(
+        'PO_RATE_FRIEND_PAID',
+        `A friend paid towards cycle ${po.cycle.code}, so the rate of ${po.reference} cannot be lowered. Remove his payment first.`,
+        { reference: po.reference, cycle: po.cycle.code },
+      );
+    }
   }
 
   /**
@@ -990,7 +1107,7 @@ async function loadRefundOrder(tx: Db, purchaseOrderId: string) {
         where: COUNTING_REFUND,
         select: { amount: true, fxRateToEgp: true },
       },
-      cycle: { select: { id: true, code: true } },
+      cycle: { select: { id: true, code: true, status: true } },
     },
   });
   if (!po) throw notFound('purchaseOrder');

@@ -116,6 +116,7 @@ const ENDPOINTS = {
   'provider.edit': ['providers/providers.controller.ts', 'ProvidersController', 'Put', ':id'],
   'provider.delete': ['providers/providers.controller.ts', 'ProvidersController', 'Delete', ':id'],
   'purchase.create': ['purchases/purchases.controller.ts', 'CyclePurchasesController', 'Post', ':cycleId/purchases'],
+  'purchase.changeRate': ['purchases/purchases.controller.ts', 'PurchasesController', 'Put', ':id/rate'],
   'purchase.recordRefund': ['purchases/purchases.controller.ts', 'PurchasesController', 'Post', ':id/refunds'],
   'shippingLeg.create': ['shipping/shipping.controller.ts', 'CycleShippingController', 'Post', ':cycleId/shipping-legs'],
   'shippingLeg.edit': ['shipping/shipping.controller.ts', 'ShippingController', 'Put', 'legs/:id'],

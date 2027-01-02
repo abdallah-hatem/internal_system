@@ -766,7 +766,13 @@
     "noItemsTitle": "لا توجد أصناف في هذا الطلب",
     "noItemsHint": "كل صنف منتج بكميته وسعر الوحدة المتفق عليه مع المورّد.",
     "noRefundsTitle": "لا توجد مبالغ مستردة من المورّد",
-    "noRefundsHint": "تُسجَّل هنا المبالغ التي يردّها المورّد عن بضاعة ناقصة أو تالفة."
+    "noRefundsHint": "تُسجَّل هنا المبالغ التي يردّها المورّد عن بضاعة ناقصة أو تالفة.",
+    "changeRate": "تغيير السعر",
+    "changeRateHint": "سُجّل <name></name> بسعر {rate}. تتبع البضاعة وكل تكلفة بالجنيه السعر الذي تحفظه.",
+    "rateFor": "قيمة 1 {currency} بالجنيه",
+    "rateDraft": "يمكن تغييره ما دام الأمر مسودة.",
+    "rateChanged": "تم تغيير السعر",
+    "changeRateFailed": "لم يتغير السعر"
   },
   "shipments": {
     "title": "الشحن",
@@ -3006,7 +3012,10 @@
     "BALANCE_EGP_ONLY": "الرصيد بالجنيه المصري، لذا يجب أن يكون المبلغ بالجنيه.",
     "GIVE_BACK_BEFORE_RECEIVED": "كان رصيد {customer} لدينا {balance} فقط يوم {day}. اختر يوماً لاحقاً أو مبلغاً أقل.",
     "PAYMENT_GIVEN_BACK": "رُدّ {amount} من هذه الدفعة. تراجع عن الرد أولاً ثم اعكس الدفعة.",
-    "GIVE_BACK_ALREADY_UNDONE": "تم التراجع عن هذا من قبل."
+    "GIVE_BACK_ALREADY_UNDONE": "تم التراجع عن هذا من قبل.",
+    "PO_RATE_LOCKED": "تم تأكيد {reference}، فلا يتغير سعره بعد الآن.",
+    "PO_RATE_BELOW_REFUNDS": "بهذا السعر تصبح قيمة {reference} {order} ج.م، أقل من {refunded} ج.م تم استردادها عليه بالفعل.",
+    "PO_RATE_FRIEND_PAID": "دفع صديق من تكلفة الدورة {cycle}، فلا يمكن خفض سعر {reference}. احذف تلك الدفعة أولاً."
   },
   "requests": {
     "tabs": {

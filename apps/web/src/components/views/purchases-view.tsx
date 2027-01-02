@@ -28,6 +28,7 @@ import { useServerList } from '@/lib/server-list';
 import { CostPayments } from '@/components/purchases/cost-payments';
 import { PaidByFriend } from '@/components/lenders/paid-by-friend';
 import { PurchaseCreateDialog } from '@/components/purchases/PurchaseCreateDialog';
+import { OrderRateDialog } from '@/components/purchases/OrderRateDialog';
 import { PurchaseRefundDialog, type OrderRefund } from '@/components/purchases/PurchaseRefundDialog';
 import { Dialog } from '@/components/ui/dialog';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
@@ -120,11 +121,12 @@ export default function PurchasesPage() {
   const tc = useTranslations('common');
   // An investor reads their cycles' orders; placing one and recording a
   // supplier refund are a partner's (R1c).
-  const may = { create: useCan('purchase.create'), recordRefund: useCan('purchase.recordRefund') };
+  const may = { create: useCan('purchase.create'), recordRefund: useCan('purchase.recordRefund'), changeRate: useCan('purchase.changeRate') };
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [openedPO, setOpenedPO] = useState<PurchaseOrder | null>(null);
   const [showRefundModal, setShowRefundModal] = useState(false);
+  const [showRateModal, setShowRateModal] = useState(false);
 
   // ── Queries ───────────────────────────────────────────────────────
   // One page, searched (reference, supplier, cycle code), filtered, and paged by the API.
@@ -177,6 +179,13 @@ export default function PurchasesPage() {
   const shownItems = poDetail?.items ?? viewingPO?.items ?? [];
   const orderTotal = savedOrderTotal(shownItems);
   const refunds = poDetail?.supplierRefunds ?? [];
+  // The server's own once read: the opened card is from before a rate was changed.
+  const shownRate = poDetail?.fxRateToEgp ?? viewingPO?.fxRateToEgp ?? 1;
+  const rateOpen =
+    may.changeRate &&
+    poDetail?.status === 'DRAFT' &&
+    poDetail.currency !== 'EGP' &&
+    ['PLANNING', 'FUNDING', 'PURCHASING'].includes(viewingPO?.cycle?.status ?? '');
 
   // Nothing at all says what goes here and offers the first one; nothing for
   // this search or filter says only that (UX #12).
@@ -406,7 +415,27 @@ export default function PurchasesPage() {
               <Detail label={t('cycle')} value={viewingPO.cycle?.code ?? '—'} />
               <Detail label={t('orderedDate')} value={formatDate(viewingPO.orderedOn)} />
               <Detail label={t('currency')} value={viewingPO.currency} />
-              <Detail label={t('fxRate')} value={String(viewingPO.fxRateToEgp)} />
+              <Detail
+                label={t('fxRate')}
+                value={
+                  rateOpen ? (
+                    <>
+                      <span data-testid="order-rate" dir="ltr">{String(shownRate)}</span>
+                      <button
+                        type="button"
+                        data-testid="change-rate-action"
+                        onClick={() => setShowRateModal(true)}
+                        className="ms-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted sm:min-h-8"
+                      >
+                        {t('changeRate')}
+                      </button>
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">{t('rateDraft')}</span>
+                    </>
+                  ) : (
+                    String(shownRate)
+                  )
+                }
+              />
               <Detail
                 label={tc('total')}
                 value={orderTotal === null ? '—' : <Money value={orderTotal} currency={viewingPO.currency} />}
@@ -422,7 +451,7 @@ export default function PurchasesPage() {
                 id: viewingPO.id,
                 reference: viewingPO.reference,
                 currency: viewingPO.currency,
-                fxRateToEgp: viewingPO.fxRateToEgp,
+                fxRateToEgp: shownRate,
               }}
               closed={['SETTLEMENT', 'CLOSED', 'CANCELLED'].includes(viewingPO.cycle?.status ?? '')}
             />
@@ -487,10 +516,18 @@ export default function PurchasesPage() {
         </Dialog>
       )}
 
+      {showRateModal && viewingPO && (
+        <OrderRateDialog
+          order={{ ...viewingPO, fxRateToEgp: shownRate }}
+          total={orderTotal}
+          onClose={() => setShowRateModal(false)}
+        />
+      )}
+
       {/* ─── Refund Modal ──────────────────────────────────────────── */}
       {showRefundModal && viewingPO && (
         <PurchaseRefundDialog
-          order={viewingPO}
+          order={{ ...viewingPO, fxRateToEgp: shownRate }}
           items={poDetail?.items}
           refunds={poDetail ? refunds : undefined}
           onClose={() => setShowRefundModal(false)}

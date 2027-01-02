@@ -63,6 +63,7 @@ export const ACTION_ROLES = {
   'provider.delete': PARTNERS, //         DELETE /providers/:id
   // Purchases — CyclePurchasesController, PurchasesController
   'purchase.create': PARTNERS, //         POST /cycles/:cycleId/purchases
+  'purchase.changeRate': PARTNERS, //     PUT  /purchases/:id/rate
   'purchase.recordRefund': PARTNERS, //   POST /purchases/:id/refunds
   // Shipping legs — CycleShippingController, ShippingController
   'shippingLeg.create': PARTNERS, //      POST /cycles/:cycleId/shipping-legs

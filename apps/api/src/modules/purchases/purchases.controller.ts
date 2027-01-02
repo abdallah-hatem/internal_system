@@ -15,6 +15,7 @@ import {
   RecordSupplierRefundDto,
   ReverseSupplierRefundDto,
 } from './dto/refund.dto';
+import { ChangeOrderRateDto } from './dto/change-rate.dto';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto';
 import type { ListQuery } from '../../common/list-query';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -90,6 +91,18 @@ export class PurchasesController {
     @CurrentUser() user: { id: string },
   ) {
     return this.purchasesService.updateItem(id, body, user.id);
+  }
+
+  @Put(':id/rate')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Change the rate of an order still in draft' })
+  changeRate(
+    @Param('id') id: string,
+    @Body() body: ChangeOrderRateDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.purchasesService.changeRate(id, body.fxRateToEgp, user.id);
   }
 
   @Post(':id/refunds')

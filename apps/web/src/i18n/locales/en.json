@@ -766,7 +766,13 @@
     "noItemsTitle": "No lines on this order",
     "noItemsHint": "Each line is a product, its quantity and the unit price agreed with the supplier.",
     "noRefundsTitle": "No refunds from the supplier",
-    "noRefundsHint": "Money the supplier pays back for short or damaged goods is recorded here."
+    "noRefundsHint": "Money the supplier pays back for short or damaged goods is recorded here.",
+    "changeRate": "Change rate",
+    "changeRateHint": "<name></name> was entered at {rate}. Its goods and every cost in pounds follow the rate you save.",
+    "rateFor": "1 {currency} in EGP",
+    "rateDraft": "Can change while the order is a draft.",
+    "rateChanged": "Rate changed",
+    "changeRateFailed": "The rate was not changed"
   },
   "shipments": {
     "title": "Shipments",
@@ -3006,7 +3012,10 @@
     "BALANCE_EGP_ONLY": "A balance is kept in pounds, so the money must be in pounds.",
     "GIVE_BACK_BEFORE_RECEIVED": "{customer} had only {balance} with us on {day}. Choose a later day or a smaller amount.",
     "PAYMENT_GIVEN_BACK": "{amount} of this payment was given back. Undo that first, then reverse the payment.",
-    "GIVE_BACK_ALREADY_UNDONE": "This has already been undone."
+    "GIVE_BACK_ALREADY_UNDONE": "This has already been undone.",
+    "PO_RATE_LOCKED": "{reference} is confirmed, so its rate no longer changes.",
+    "PO_RATE_BELOW_REFUNDS": "At that rate {reference} is worth {order} EGP, less than the {refunded} EGP already refunded on it.",
+    "PO_RATE_FRIEND_PAID": "A friend paid towards cycle {cycle}, so the rate of {reference} cannot be lowered. Remove that payment first."
   },
   "requests": {
     "tabs": {

@@ -67,6 +67,10 @@ vi.mock('@/lib/api', () => ({
       if (url === '/currency-rates/map') return Promise.resolve({ data: { data: state.rates } });
       return list([]);
     },
+    put: (url: string, body: Record<string, unknown>) => {
+      state.writes.push({ url, body });
+      return state.answer ? state.answer() : Promise.resolve({ data: { data: {} } });
+    },
     post: (url: string, body: Record<string, unknown>) => {
       state.writes.push({ url, body });
       if (url === '/suppliers') {
@@ -414,6 +418,55 @@ describe('an order’s own window', () => {
     expect(rows[1]).toContain('500.00 EGP');
     expect(rows[1]).toContain(en.shipment.refundUndoneBadge);
     expect(screen.queryByText(t.noRefundsTitle)).toBeNull();
+  });
+});
+
+describe('the rate of an order still in draft', () => {
+  const openRate = async () => {
+    page();
+    fireEvent.click((await screen.findAllByTestId('purchase-card'))[0]);
+    fireEvent.click(await screen.findByTestId('change-rate-action'));
+    return screen.findByTestId('order-rate-dialog');
+  };
+  const rateBox = () => document.getElementById('order-rate') as HTMLInputElement;
+
+  it('starts at the order’s own rate, says the pounds as it is typed, and saves it once', async () => {
+    const dialog = await openRate();
+    expect(rateBox().value).toBe('50.86');
+    type(rateBox(), '51.5');
+    // 2,366.00 USD at 51.5
+    expect(flat(within(dialog).getByTestId('order-rate-hint'))).toContain('121,849.00');
+    state.detail = { ...order({ fxRateToEgp: '51.5000' }), supplierRefunds: [] };
+    fireEvent.submit(rateBox().closest('form')!);
+    fireEvent.submit(rateBox().closest('form')!);
+    await waitFor(() => expect(screen.queryByTestId('order-rate-dialog')).toBeNull());
+    expect(state.writes).toEqual([{ url: '/purchases/po-1/rate', body: { fxRateToEgp: 51.5 } }]);
+    // The window under it was opened from the old card: it must say the new rate.
+    await waitFor(() => expect(flat(screen.getByTestId('order-rate'))).toBe('51.5000'));
+  });
+
+  it('a refusal stays in the window with what was typed', async () => {
+    state.answer = () => Promise.reject({ response: { status: 400, data: { error: { code: 'PO_RATE_LOCKED', message: 'x', params: { reference: 'PO-1' } } } } });
+    const dialog = await openRate();
+    type(rateBox(), '51.5');
+    fireEvent.submit(rateBox().closest('form')!);
+    await waitFor(() => expect(flat(dialog)).toContain('PO-1 is confirmed, so its rate no longer changes.'));
+    expect(rateBox().value).toBe('51.5');
+  });
+
+  it.each([
+    ['a confirmed order', { status: 'CONFIRMED' }],
+    ['an order in pounds', { currency: 'EGP', fxRateToEgp: '1.0000' }],
+    ['a cycle past buying', { cycle: { code: 'CYC-2026-0005', status: 'IN_TRANSIT' } }],
+  ])('%s offers no change', async (_, over) => {
+    state.orders = [order(over)];
+    state.detail = { ...order(over), supplierRefunds: [] };
+    page();
+    fireEvent.click((await screen.findAllByTestId('purchase-card'))[0]);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText(t.noRefundsTitle);
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByTestId('change-rate-action')).toBeNull();
   });
 });
 
