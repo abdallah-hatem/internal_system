@@ -24,6 +24,7 @@ import { OwnVisits } from './own-visits';
 import { Bar, Block, BlockSkeleton, CountShare, RankTable } from './parts';
 import { PathToOrder } from './path-to-order';
 import { DEFAULT_PERIOD, PERIODS, dayCount, daysOf, periodOf, type Period } from './period';
+import { VisitPlaces } from './visit-places';
 import { VisitStory } from './visit-story';
 import { isolate, useStatWords, type StatWords } from './words';
 
@@ -159,6 +160,7 @@ export function StoreStats() {
           <div aria-busy={reloading || undefined} className={cn('space-y-5 transition-opacity', reloading && 'opacity-60')}>
             <PathToOrder stats={stats} words={words} onSeeLeft={seeLeft} />
             <LeftWithoutOrdering left={stats.left} list={list} words={words} onOpen={setOpened} />
+            <VisitPlaces stats={stats} words={words} />
             <Breakdowns stats={stats} words={words} />
           </div>
         )}
@@ -382,6 +384,7 @@ function StatsSkeleton() {
   return (
     <div data-testid="store-stats-skeleton" className="space-y-5">
       <BlockSkeleton rows={6} />
+      <BlockSkeleton rows={5} />
       <BlockSkeleton rows={5} />
       <div className="grid gap-5 lg:grid-cols-2">
         <BlockSkeleton />

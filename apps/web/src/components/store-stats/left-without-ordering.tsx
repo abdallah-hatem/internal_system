@@ -16,7 +16,7 @@ import { Block } from './parts';
 import type { StatWords } from './words';
 
 const ROW =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 @min-[52rem]:grid-cols-[1fr_1.5fr_1.4fr_7.5rem_1rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 @min-[52rem]:grid-cols-[1fr_1.4fr_0.8fr_1.3fr_7.5rem_1rem] @min-[52rem]:items-center @min-[52rem]:gap-x-4';
 /** Products named in a row; the rest are counted. The visit itself names them all. */
 const NAMED = 2;
 
@@ -75,6 +75,7 @@ export function LeftWithoutOrdering({
           <div aria-hidden="true" className={cn(ROW, 'hidden border-b border-border pb-2 text-xs font-bold text-muted-foreground @min-[52rem]:grid')}>
             <span>{t('left.when')}</span>
             <span>{t('left.cart')}</span>
+            <span>{t('places.city')}</span>
             <span>{t('left.stopped')}</span>
             <span className="text-end">{t('left.value')}</span>
           </div>
@@ -98,6 +99,9 @@ export function LeftWithoutOrdering({
                     <span className="block text-xs text-muted-foreground">
                       {words.pair(t(`device.${v.device}`), words.source(v.source))}
                     </span>
+                    <span className="block text-xs text-muted-foreground @min-[52rem]:hidden">
+                      <LatinText>{words.place(v)}</LatinText>
+                    </span>
                   </span>
                   <span className="col-span-full row-start-2 min-w-0 @min-[52rem]:col-span-1 @min-[52rem]:row-start-auto">
                     {v.cart.length === 0 ? (
@@ -115,6 +119,9 @@ export function LeftWithoutOrdering({
                         )}
                       </>
                     )}
+                  </span>
+                  <span data-testid="left-place" className={cn('hidden min-w-0 @min-[52rem]:block', !v.country && 'text-muted-foreground')}>
+                    <LatinText wrap>{words.place(v)}</LatinText>
                   </span>
                   <span className="col-span-full row-start-3 min-w-0 @min-[52rem]:col-span-1 @min-[52rem]:row-start-auto">
                     <span className="block font-medium">{t(`left.at.${leftStep(v.step) ? v.step : 'cart'}`)}</span>
@@ -157,9 +164,13 @@ function LeftSkeleton() {
             <div>
               <SkeletonText className="w-28" />
               <SkeletonText size="xs" className="w-20" />
+              <SkeletonText size="xs" className="w-16 @min-[52rem]:hidden" />
             </div>
             <div className="col-span-full row-start-2 @min-[52rem]:col-span-1 @min-[52rem]:row-start-auto">
               <SkeletonText className="w-40" />
+            </div>
+            <div className="hidden @min-[52rem]:block">
+              <SkeletonText className="w-16" />
             </div>
             <div className="col-span-full row-start-3 @min-[52rem]:col-span-1 @min-[52rem]:row-start-auto">
               <SkeletonText className="w-24" />

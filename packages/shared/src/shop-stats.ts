@@ -72,6 +72,56 @@ export type ShopLeftStep = (typeof SHOP_LEFT_STEPS)[number];
 export const SHOP_DEVICES = ['phone', 'tablet', 'computer'] as const;
 export type ShopDevice = (typeof SHOP_DEVICES)[number];
 
+// ─── Where a visit was ──────────────────────────────────────────────────────
+
+export interface ShopStatCity {
+  /** As it is stored and shown in English. */
+  name: string;
+  nameAr: string;
+  lon: number;
+  lat: number;
+  /** What else Cloudflare may call it. */
+  also: readonly string[];
+}
+/** Egypt's cities by one name each, with their place on the map. One that is not here keeps the name it came with. */
+export const SHOP_STAT_CITIES: readonly ShopStatCity[] = [
+  { name: 'Cairo', nameAr: 'القاهرة', lon: 31.24, lat: 30.05, also: ['Al Qahirah', 'New Cairo', 'New Cairo City', 'Nasr City', 'Heliopolis', 'Maadi'] },
+  { name: 'Giza', nameAr: 'الجيزة', lon: 31.0, lat: 29.95, also: ['Al Jizah', 'El Giza', 'Gizeh'] },
+  { name: '6th of October', nameAr: 'السادس من أكتوبر', lon: 30.93, lat: 29.94, also: ['6th of October City', 'Madinat Sittah Uktubar', 'Sittah Uktubar', '6 October City'] },
+  { name: 'Alexandria', nameAr: 'الإسكندرية', lon: 29.92, lat: 31.2, also: ['Al Iskandariyah'] },
+  { name: 'Mansoura', nameAr: 'المنصورة', lon: 31.38, lat: 31.04, also: ['Al Mansurah', 'El Mansoura'] },
+  { name: 'Tanta', nameAr: 'طنطا', lon: 31.0, lat: 30.79, also: [] },
+  { name: 'El Mahalla', nameAr: 'المحلة الكبرى', lon: 31.17, lat: 30.97, also: ['Al Mahallah al Kubra', 'El Mahalla El Kubra', 'Al Mahalla al Kubra', 'Mahalla'] },
+  { name: 'Zagazig', nameAr: 'الزقازيق', lon: 31.5, lat: 30.59, also: ['Az Zaqaziq', 'El Zagazig'] },
+  { name: '10th of Ramadan', nameAr: 'العاشر من رمضان', lon: 31.74, lat: 30.3, also: ['10th of Ramadan City', 'Al Ashir min Ramadan'] },
+  { name: 'Ismailia', nameAr: 'الإسماعيلية', lon: 32.27, lat: 30.6, also: ['Al Ismailiyah', 'Al Isma iliyah'] },
+  { name: 'Port Said', nameAr: 'بورسعيد', lon: 32.3, lat: 31.26, also: ['Bur Said', 'Bur Sa id', 'Port Saeed'] },
+  { name: 'Suez', nameAr: 'السويس', lon: 32.53, lat: 29.97, also: ['As Suways', 'El Suweis'] },
+  { name: 'Damietta', nameAr: 'دمياط', lon: 31.81, lat: 31.42, also: ['Dumyat', 'Damiat'] },
+  { name: 'Damanhur', nameAr: 'دمنهور', lon: 30.47, lat: 31.04, also: ['Damanhour'] },
+  { name: 'Kafr El Sheikh', nameAr: 'كفر الشيخ', lon: 30.94, lat: 31.11, also: ['Kafr ash Shaykh', 'Kafr el-Sheikh'] },
+  { name: 'Shibin El Kom', nameAr: 'شبين الكوم', lon: 31.01, lat: 30.55, also: ['Shibin al Kawm', 'Shebin El Kom'] },
+  { name: 'Banha', nameAr: 'بنها', lon: 31.18, lat: 30.46, also: ['Benha'] },
+  { name: 'Shubra El Kheima', nameAr: 'شبرا الخيمة', lon: 31.24, lat: 30.13, also: ['Shubra al Khaymah', 'Shobra El Kheima'] },
+  { name: 'Fayoum', nameAr: 'الفيوم', lon: 30.84, lat: 29.31, also: ['Al Fayyum', 'Faiyum', 'Al Fayoum'] },
+  { name: 'Beni Suef', nameAr: 'بني سويف', lon: 31.1, lat: 29.07, also: ['Bani Suwayf', 'Beni Suweif'] },
+  { name: 'Minya', nameAr: 'المنيا', lon: 30.75, lat: 28.1, also: ['Al Minya', 'El Minya'] },
+  { name: 'Assiut', nameAr: 'أسيوط', lon: 31.18, lat: 27.18, also: ['Asyut', 'Assyut'] },
+  { name: 'Sohag', nameAr: 'سوهاج', lon: 31.7, lat: 26.56, also: ['Suhaj', 'Sawhaj'] },
+  { name: 'Qena', nameAr: 'قنا', lon: 32.72, lat: 26.16, also: ['Qina'] },
+  { name: 'Luxor', nameAr: 'الأقصر', lon: 32.64, lat: 25.69, also: ['Al Uqsur', 'El Luxor'] },
+  { name: 'Aswan', nameAr: 'أسوان', lon: 32.9, lat: 24.09, also: ['Assouan'] },
+  { name: 'Hurghada', nameAr: 'الغردقة', lon: 33.83, lat: 27.25, also: ['Al Ghurdaqah', 'Al Ghardaqah'] },
+  { name: 'Sharm El Sheikh', nameAr: 'شرم الشيخ', lon: 34.33, lat: 27.91, also: ['Sharm ash Shaykh', 'Sharm el-Sheikh'] },
+  { name: 'Arish', nameAr: 'العريش', lon: 33.8, lat: 31.13, also: ['Al Arish', 'El Arish'] },
+  { name: 'Marsa Matruh', nameAr: 'مرسى مطروح', lon: 27.24, lat: 31.35, also: ['Mersa Matruh', 'Matruh'] },
+  { name: 'New Valley', nameAr: 'الوادي الجديد', lon: 30.55, lat: 25.44, also: ['Kharga', 'Al Kharijah', 'El Kharga'] },
+];
+const plain = (name: string) => name.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+const byAnyName = new Map(SHOP_STAT_CITIES.flatMap((c) => [c.name, ...c.also].map((n) => [plain(n), c] as const)));
+/** The city a name stands for, whatever its accents, spaces and capitals. */
+export const shopStatCity = (name: string): ShopStatCity | undefined => byAnyName.get(plain(name));
+
 // ─── What the store sends ──────────────────────────────────────────────────
 
 const pageSchema = z.enum(SHOP_STAT_PAGES);
@@ -175,6 +225,10 @@ export interface ShopStats {
   products: { product: ShopStatsProductName; seen: number; added: number; ordered: number }[];
   buttons: { button: ShopStatButton; presses: number; visitors: number }[];
   sources: { source: string | null; visits: number; ordered: number }[];
+  /** Two letters; null when it is not known. `carts`: put something in the cart, or got further. */
+  countries: { country: string | null; visits: number; carts: number; ordered: number }[];
+  /** In Egypt only; null when only the country is known. */
+  cities: { city: string | null; visits: number; carts: number; ordered: number }[];
   campaigns: { source: string | null; medium: string | null; campaign: string; visits: number; ordered: number }[];
   devices: { device: ShopDevice; visits: number; ordered: number }[];
   browsers: { browser: string; visits: number; ordered: number }[];
@@ -206,6 +260,8 @@ export interface ShopStatsVisit {
   theme: 'dark' | 'light';
   device: ShopDevice;
   browser: string;
+  country: string | null;
+  city: string | null;
   source: string | null;
   campaign: string | null;
   firstPage: ShopStatPage | null;

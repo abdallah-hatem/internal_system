@@ -115,12 +115,36 @@ describe('the Privacy page', () => {
     const said = { privacyEn: /tracking cookies/, privacyAr: /ملفات تتبع/ };
     for (const page of ['privacyEn', 'privacyAr'] as const) {
       expect(SHOP_PAGES[page]).not.toMatch(said[page]);
-      // The newest one counted visits already; it only lacked what an account keeps (below).
-      const [, ...full] = PAGES_EARLIER[page]!.filter((t) => t.includes('\n'));
+      // The two newest counted visits already; they lacked the country and city, and what an account keeps (below).
+      const [, , ...full] = PAGES_EARLIER[page]!.filter((t) =>
+        t.includes('\n'),
+      );
       for (const text of full) expect(text).toMatch(said[page]);
       // As it was the day before the details of a guest were kept on the device (180 days), and the day after.
       expect(full.map((t) => t.includes('180'))).toEqual([true, false]);
     }
+  });
+});
+
+/** Owner 2027-01-02: where a visit seems to come from is kept, and the page says what of it is not. */
+describe('the Privacy page on where a visit comes from', () => {
+  it.each([
+    [
+      'privacyEn',
+      'We also keep the country and city your connection appears to come from, never your exact location or your internet address.',
+    ],
+    [
+      'privacyAr',
+      'ونحفظ أيضًا الدولة والمدينة اللتين يبدو أن اتصالك منهما، ولا نحفظ موقعك الدقيق أو عنوان اتصالك بالإنترنت أبدًا.',
+    ],
+  ] as const)('%s', (page, sentence) => {
+    expect(SHOP_PAGES[page].split(sentence)).toHaveLength(2);
+    // The seed knows the page without it, and only that is different.
+    expect(PAGES_EARLIER[page]).toContain(
+      SHOP_PAGES[page].replace(` ${sentence}`, ''),
+    );
+    for (const text of PAGES_EARLIER[page]!)
+      expect(text).not.toContain(sentence);
   });
 });
 
@@ -152,7 +176,8 @@ describe('the Privacy page on what an account keeps', () => {
         .find((b) => b.startsWith(`${title}\n`));
       for (const words of says) expect(block).toContain(words);
       expect(block).not.toMatch(never);
-      const [before] = PAGES_EARLIER[page]!.filter((t) => t.includes('\n'));
+      // The newest lacks only where a visit comes from (above).
+      const [, before] = PAGES_EARLIER[page]!.filter((t) => t.includes('\n'));
       expect(before).not.toContain(
         says[0] === 'If you sign in'
           ? 'save in your account'

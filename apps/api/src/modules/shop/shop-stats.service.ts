@@ -88,13 +88,16 @@ export class ShopStatsService {
         this.products(span),
         this.buttons(span),
       ]);
-    const [kinds, sources, campaigns, searches, stops] = await Promise.all([
-      this.kinds(span),
-      this.sources(span),
-      this.campaigns(span),
-      this.searches(span),
-      this.stops(span),
-    ]);
+    const [kinds, sources, countries, cities, campaigns, searches, stops] =
+      await Promise.all([
+        this.kinds(span),
+        this.sources(span),
+        this.countries(span),
+        this.cities(span),
+        this.campaigns(span),
+        this.searches(span),
+        this.stops(span),
+      ]);
     const kind = <K extends string>(name: string) =>
       kinds
         .filter((k) => k.kind === name)
@@ -118,6 +121,8 @@ export class ShopStatsService {
       products,
       buttons,
       sources,
+      countries,
+      cities,
       campaigns,
       devices: kind<ShopDevice>('device').map(({ key, ...n }) => ({
         device: key,
@@ -459,6 +464,30 @@ export class ShopStatsService {
        LIMIT ${MOST}`;
   }
 
+  private countries(span: Span) {
+    return this.prisma.$queryRaw<ShopStats['countries']>`
+      SELECT country, count(*)::int AS visits,
+             (count(*) FILTER (WHERE step >= ${placeOf('cart')}))::int AS carts,
+             (count(*) FILTER (WHERE orders > 0))::int AS ordered
+        FROM shop_visits
+       WHERE started_at >= ${span.from} AND started_at < ${span.until}
+       GROUP BY country
+       ORDER BY country IS NULL, visits DESC, ordered DESC, country
+       LIMIT ${MOST}`;
+  }
+
+  private cities(span: Span) {
+    return this.prisma.$queryRaw<ShopStats['cities']>`
+      SELECT city, count(*)::int AS visits,
+             (count(*) FILTER (WHERE step >= ${placeOf('cart')}))::int AS carts,
+             (count(*) FILTER (WHERE orders > 0))::int AS ordered
+        FROM shop_visits
+       WHERE started_at >= ${span.from} AND started_at < ${span.until} AND country = 'EG'
+       GROUP BY city
+       ORDER BY city IS NULL, visits DESC, ordered DESC, city
+       LIMIT ${MOST}`;
+  }
+
   private campaigns(span: Span) {
     return this.prisma.$queryRaw<ShopStats['campaigns']>`
       SELECT COALESCE(utm_source, referrer) AS source, utm_medium AS medium, utm_campaign AS campaign,
@@ -536,6 +565,8 @@ export class ShopStatsService {
       theme: r.theme as 'dark' | 'light',
       device: r.device as ShopDevice,
       browser: r.browser,
+      country: r.country,
+      city: r.city,
       source: r.utmSource ?? r.referrer,
       campaign: r.utmCampaign,
       firstPage: r.firstPage as ShopStatPage | null,

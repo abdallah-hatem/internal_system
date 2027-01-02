@@ -83,6 +83,7 @@ suite('counting visits to the store (Postgres)', () => {
     events: unknown[],
     over: Loose = {},
     ua: string | undefined = PHONE_UA,
+    place?: { country: string | null; city: string | null },
   ) =>
     visits.receive(
       {
@@ -94,6 +95,7 @@ suite('counting visits to the store (Postgres)', () => {
         ...over,
       },
       ua,
+      place,
     );
   const read = (id: string) =>
     prisma.shopVisit.findUniqueOrThrow({
@@ -103,6 +105,30 @@ suite('counting visits to the store (Postgres)', () => {
   const minutesBetween = (a: Date, b: Date) =>
     Math.round((b.getTime() - a.getTime()) / MINUTE);
   const one = (qty = 1) => [{ product: rack.id, qty }];
+
+  it('keeps where it was as it was first said, and an order that comes first does not hide it', async () => {
+    const cairo = { country: 'EG', city: 'Cairo' };
+    const id = visitId();
+    await send(id, [ev('page', 3, { page: '/' })], {}, PHONE_UA);
+    expect(await read(id)).toMatchObject({ country: null, city: null });
+    await send(id, [ev('page', 2, { page: '/cart' })], {}, PHONE_UA, cairo);
+    // Moved from home to the street half way: still one visit, in one place, never half of each.
+    await send(id, [ev('page', 1, { page: '/' })], {}, PHONE_UA, {
+      country: 'SA',
+      city: null,
+    });
+    await send(id, [ev('page', 0, { page: '/' })]);
+    expect(await read(id)).toMatchObject(cairo);
+
+    const bought = visitId();
+    await visits.ordered(
+      bought,
+      { paymentMethod: 'COD', totalEgp: '100.00', lines: [] },
+      { language: 'en', userAgent: PHONE_UA },
+    );
+    await send(bought, [ev('page', 1, { page: '/' })], {}, PHONE_UA, cairo);
+    expect(await read(bought)).toMatchObject({ ...cairo, orders: 1 });
+  });
 
   it('keeps a visit: how it came, how far it got, and what was in the cart at our own prices', async () => {
     const id = visitId();

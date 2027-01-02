@@ -9,6 +9,8 @@ import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'gate-'));
 const seen = [], from = [];
+/** What each request told of where its visitor is. */
+const places = [];
 let up, gate, port, broken;
 const listen = server => new Promise(done => server.listen(0, '127.0.0.1', () => done(server.address().port)));
 const ask = (host, path, { method = 'GET', headers = {}, body } = {}) => new Promise((done, fail) => {
@@ -27,6 +29,7 @@ before(async () => {
   up = http.createServer((req, res) => {
     seen.push(req.method + ' ' + req.url);
     from.push(req.headers['x-forwarded-for']);
+    places.push(Object.fromEntries(Object.entries(req.headers).filter(([h]) => /^cf-(ip|region|metro|postal|timezone)/.test(h) && h !== 'cf-connecting-ip')));
     req.resume();
     // What the app says of its own page: a test asks for it in `x-test-says`.
     res.writeHead(req.url === broken ? 500 : req.headers['x-test-wrong'] ? 401 : 200, JSON.parse(req.headers['x-test-says'] || '{}')).end('behind');
@@ -111,6 +114,17 @@ test('behind Cloudflare the store sees the visitor Cloudflare names, and believe
   assert.equal(await seenAs(STORE, '/en', { ...pass, 'x-forwarded-for': '172.70.1.2' }), '172.70.1.2');
   // The API's name is not behind it, and its limits guard the logins.
   assert.equal(await seenAs(API, '/mcp', { 'x-forwarded-for': '172.70.1.2', [cf]: '41.33.1.9' }), '172.70.1.2');
+});
+
+test('where a visitor is: only from Cloudflare, only the country and the city', async () => {
+  const pass = { 'x-sf-preview': 'a'.repeat(64) };
+  const place = { 'cf-ipcountry': 'EG', 'cf-ipcity': 'Cairo', 'cf-iplatitude': '30.05', 'cf-iplongitude': '31.24', 'cf-postal-code': '11511', 'cf-region': 'Cairo', 'cf-timezone': 'Africa/Cairo' };
+  const told = async (host, path, peer, extra = {}) => { places.length = 0; await ask(host, path, { headers: { ...extra, ...place, 'x-forwarded-for': peer } }); return places.at(-1); };
+  assert.deepEqual(await told(STORE, '/en', '172.70.1.2', pass), { 'cf-ipcountry': 'EG', 'cf-ipcity': 'Cairo' });
+  // Written by the visitor himself, straight to the server, or on a name that is not behind Cloudflare.
+  assert.deepEqual(await told(STORE, '/en', '203.0.113.5', pass), {});
+  assert.deepEqual(await told(STORE, '/en', '172.70.1.2, 203.0.113.5', pass), {});
+  assert.deepEqual(await told(API, '/mcp', '172.70.1.2'), {});
 });
 
 test('/up answers for the store, the office and the API, and says which one is not', async () => {

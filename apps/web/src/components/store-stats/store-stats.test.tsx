@@ -416,3 +416,59 @@ describe('in Arabic', () => {
     expect(document.body.textContent).not.toMatch(/storeStats\.|[٠-٩]/);
   });
 });
+
+describe('where visits were', () => {
+  const places = () => screen.findByTestId('stats-places');
+
+  it('draws the cities it knows, lists them all with what is not known last, and names the countries', async () => {
+    open();
+    const card = await places();
+    expect(within(card).getAllByTestId('map-dot')).toHaveLength(6);
+    expect(plain(within(card).getByTestId('egypt-map'))).toContain('Cairo 84');
+    expect(plain(card)).toContain('Saudi Arabia 4');
+    expect(plain(card)).toContain('Not known 20');
+    const table = within(card).getByTestId('stats-cities');
+    expect(plain(table)).not.toContain('City not known');
+    fireEvent.click(within(table).getByRole('button', { name: /8/ }));
+    expect(plain(table)).toContain('Bilbeis');
+    expect(plain(table)).toContain('City not known');
+  });
+
+  it('says it in Arabic, and keeps a name it has no Arabic for', async () => {
+    open('', 'ar');
+    const card = await places();
+    expect(plain(card)).toContain('القاهرة');
+    expect(plain(card)).toContain('المملكة العربية السعودية');
+    expect(plain(card)).not.toContain('Cairo');
+  });
+
+  it('visits from before the city was kept say so, without a map', async () => {
+    stats = { ...fullStats, countries: [{ country: null, visits: 214, carts: 41, ordered: 7 }], cities: [] };
+    open();
+    const card = await places();
+    expect(plain(card)).toContain('No places in these days');
+    expect(within(card).queryByTestId('egypt-map')).toBeNull();
+  });
+
+  it('visits only from abroad keep the map, empty', async () => {
+    stats = { ...fullStats, countries: [{ country: 'SA', visits: 3, carts: 0, ordered: 0 }], cities: [] };
+    open();
+    const card = await places();
+    expect(within(card).queryAllByTestId('map-dot')).toHaveLength(0);
+    expect(plain(card)).toContain('No visit from Egypt');
+  });
+
+  it('stands beside each visit that left, and in its window', async () => {
+    rows = [
+      makeVisit(),
+      makeVisit({ id: '10000000-0000-4000-8000-000000000011', country: 'SA', city: 'Riyadh' }),
+      makeVisit({ id: '10000000-0000-4000-8000-000000000012', country: 'EG', city: null }),
+      makeVisit({ id: '10000000-0000-4000-8000-000000000013', country: null, city: null }),
+    ];
+    open();
+    await screen.findAllByTestId('left-visit');
+    expect(screen.getAllByTestId('left-place').map(plain)).toEqual(['Cairo', 'Riyadh, Saudi Arabia', 'Egypt', 'Not known']);
+    fireEvent.click(screen.getAllByTestId('left-visit')[0]);
+    expect(plain(await screen.findByTestId('visit-story'))).toContain('CityCairo');
+  });
+});

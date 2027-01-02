@@ -11,7 +11,8 @@ production. The server's database holds the real books since 2026-12-23.
 
 **Cloudflare stands in front of the store only** (since 2026-12-28): `sfmotostore.com` and `www` are "Proxied" in its DNS; the
 office, the API and the practice shop go straight to the server. `www` is sent to `sfmotostore.com` by a redirect rule there.
-The gateway takes the visitor's address from `CF-Connecting-IP`, only when one of Cloudflare's own addresses brings it. Scripts
+The gateway takes the visitor's address from `CF-Connecting-IP`, only when one of Cloudflare's own addresses brings it; the same
+holds for the country and city of a visit (§25), which need Rules → Managed Transforms → "Add visitor location headers" on. Scripts
 that open the store must send a User-Agent of their own: Cloudflare refuses Python's (error 1010). To take Cloudflare away,
 switch the `sfmotostore.com` record to "DNS only". Encryption mode there is Full; "Flexible" would loop.
 

@@ -36,7 +36,11 @@ for (const range of ('173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0
   const [net,bits] = range.split('/');
   cloudflare.addSubnet(net,Number(bits),isIP(net) === 6 ? 'ipv6' : 'ipv4');
 }
-const visitor = (peer,said) => isIP(peer) && isIP(said || '') && cloudflare.check(peer,isIP(peer) === 6 ? 'ipv6' : 'ipv4') ? said : peer;
+const byCloudflare = peer => isIP(peer) && cloudflare.check(peer,isIP(peer) === 6 ? 'ipv6' : 'ipv4');
+const visitor = (peer,said) => isIP(said || '') && byCloudflare(peer) ? said : peer;
+// Where Cloudflare thinks the visitor is (owner 2027-01-02). Store stats keeps the country and the city; the rest it could say
+// (a point on the map, a postcode) goes no further than here.
+const PLACE = /^cf-(ip(city|country|continent|latitude|longitude)|region|region-code|metro-code|postal-code|timezone)$/i;
 
 // The API, the store or the office, by the name each has beside this gateway.
 const at = (name,port) => UPSTREAM ? {hostname:'127.0.0.1',port:UPSTREAM} : {hostname:name,port};
@@ -213,6 +217,8 @@ http.createServer(async (req,res) => {
   if (login) wrong.set(ip,[...recent(ip),tried]);
   const headers = {...req.headers};
   for (const h of Object.keys(headers)) if (/^(x-sf-preview|forwarded|x-forwarded-.*|x-real-ip|connection|proxy-authorization)$/i.test(h)) delete headers[h];
+  const placed = host === store && byCloudflare(peer);
+  for (const h of Object.keys(headers)) if (PLACE.test(h) && !(placed && /^cf-ip(city|country)$/i.test(h))) delete headers[h];
   headers.cookie = cookies.filter(c=>!c.startsWith(name) && !c.startsWith(bridge)).join('; ');
   headers['x-forwarded-proto']='https';
   headers['x-forwarded-host']=host;

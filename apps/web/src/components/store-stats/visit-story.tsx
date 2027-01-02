@@ -129,6 +129,7 @@ export function VisitStory({ visit, words, onClose }: { visit: ShopStatsVisit; w
 
   const facts: { label: string; value: ReactNode }[] = [
     { label: t('story.result'), value: t(`step.${v.step}`) },
+    { label: t('story.place'), value: <LatinText>{words.place(v)}</LatinText> },
     { label: t('story.came'), value: <LatinText>{words.source(v.source)}</LatinText> },
     ...(v.campaign ? [{ label: t('story.campaign'), value: <LatinText>{v.campaign}</LatinText> }] : []),
     { label: t('story.device'), value: words.pair(t(`device.${v.device}`), v.browser) },

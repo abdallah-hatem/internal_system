@@ -28,6 +28,8 @@ import {
   cleanWords,
   deviceOf,
   isRobot,
+  NOWHERE,
+  type VisitPlace,
 } from './visit-words';
 import { parseOrRefuse } from './zod-refusal';
 
@@ -48,6 +50,8 @@ type VisitRow = Pick<
   | 'theme'
   | 'device'
   | 'browser'
+  | 'country'
+  | 'city'
   | 'referrer'
   | 'utmSource'
   | 'utmMedium'
@@ -82,6 +86,7 @@ export class ShopVisitsService {
   async receive(
     body: unknown,
     userAgent: string | undefined,
+    place: VisitPlace = NOWHERE,
   ): Promise<{ counted: number }> {
     if (
       Buffer.byteLength(JSON.stringify(body) ?? '', 'utf8') >
@@ -115,6 +120,7 @@ export class ShopVisitsService {
         theme: batch.theme,
         device: deviceOf(userAgent, batch.touch),
         browser,
+        ...place,
         referrer:
           cleanHost(batch.from?.host) ?? (utmSource ? null : appOf(browser)),
         utmSource,
@@ -323,9 +329,9 @@ export class ShopVisitsService {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`
         INSERT INTO shop_visits (id, visitor_id, started_at, last_at, language, theme, device, browser,
-                                 referrer, utm_source, utm_medium, utm_campaign)
+                                 country, city, referrer, utm_source, utm_medium, utm_campaign)
         VALUES (${visit.id}::uuid, ${visit.visitorId}::uuid, now(), now(), ${visit.language}, ${visit.theme},
-                ${visit.device}, ${visit.browser}, ${visit.referrer ?? null}, ${visit.utmSource ?? null},
+                ${visit.device}, ${visit.browser}, ${visit.country ?? null}, ${visit.city ?? null}, ${visit.referrer ?? null}, ${visit.utmSource ?? null},
                 ${visit.utmMedium ?? null}, ${visit.utmCampaign ?? null})
         ON CONFLICT (id) DO UPDATE SET last_at = shop_visits.last_at`;
       if (visit.visitorId !== visit.id) {
@@ -334,6 +340,8 @@ export class ShopVisitsService {
           UPDATE shop_visits v SET
             visitor_id = CASE WHEN v.visitor_id = v.id THEN ${visit.visitorId}::uuid ELSE v.visitor_id END,
             language = ${visit.language}, theme = ${visit.theme}, device = ${visit.device}, browser = ${visit.browser},
+            country = CASE WHEN v.country IS NULL THEN ${visit.country ?? null} ELSE v.country END,
+            city = CASE WHEN v.country IS NULL THEN ${visit.city ?? null} ELSE v.city END,
             referrer = CASE WHEN said.already THEN v.referrer ELSE ${visit.referrer ?? null} END,
             utm_source = CASE WHEN said.already THEN v.utm_source ELSE ${visit.utmSource ?? null} END,
             utm_medium = CASE WHEN said.already THEN v.utm_medium ELSE ${visit.utmMedium ?? null} END,

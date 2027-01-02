@@ -397,6 +397,38 @@ suite("the store's statistics (Postgres)", () => {
     }
   });
 
+  it('says where visits were: countries whole, cities of Egypt only, and what is not known last', async () => {
+    const at = (country: string | null, city: string | null, over = {}) =>
+      visit('2019-03-05T12:00', { country, city, ...over });
+    await at('EG', 'Cairo', { step: 5, orders: 2 });
+    await at('EG', 'Cairo', { step: 2 });
+    await at('EG', 'Cairo', { step: 1 });
+    await at('EG', 'Tanta');
+    for (let i = 0; i < 4; i++) await at('EG', null);
+    await at('SA', 'Riyadh', { step: 3 });
+    for (let i = 0; i < 9; i++) await at(null, null);
+    const s = await stats.stats({ from: '2019-03-05' });
+    expect(s.countries).toEqual([
+      { country: 'EG', visits: 8, carts: 2, ordered: 1 },
+      { country: 'SA', visits: 1, carts: 1, ordered: 0 },
+      { country: null, visits: 9, carts: 0, ordered: 0 },
+    ]);
+    expect(s.cities).toEqual([
+      { city: 'Cairo', visits: 3, carts: 2, ordered: 1 },
+      { city: 'Tanta', visits: 1, carts: 0, ordered: 0 },
+      { city: null, visits: 4, carts: 0, ordered: 0 },
+    ]);
+    const sum = (rows: { visits: number }[]) =>
+      rows.reduce((n, r) => n + r.visits, 0);
+    expect(sum(s.countries)).toBe(s.now.visits);
+    expect(sum(s.cities)).toBe(s.countries[0].visits);
+    const left = await stats.left({ from: '2019-03-05' });
+    expect(left.data.map((v) => [v.country, v.city]).sort()).toEqual([
+      ['EG', 'Cairo'],
+      ['SA', 'Riyadh'],
+    ]);
+  });
+
   it('where from, devices, languages, searches with nothing found first, and what stopped them', async () => {
     const d = '2013-07-10';
     const search = (words: string, count: number, after = 0): Event => ({

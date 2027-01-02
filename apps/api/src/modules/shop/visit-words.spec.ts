@@ -6,6 +6,7 @@ import {
   cleanWords,
   deviceOf,
   isRobot,
+  placeOf,
 } from './visit-words';
 
 /** What a visit may keep of its free texts, and what a browser's name says (BUSINESS_LOGIC §25). */
@@ -148,5 +149,48 @@ describe('the browser', () => {
     'python-requests/2.32',
   ])('%s is not a person', (ua) => {
     expect(isRobot(ua)).toBe(true);
+  });
+});
+
+/** A header as Node hands it over: UTF-8 read one byte a letter. */
+const sent = (text: string) => Buffer.from(text, 'utf8').toString('latin1');
+
+describe('where a visit was, from what Cloudflare adds (§25, 2027-01-02)', () => {
+  it.each([
+    ['EG', 'Cairo', 'EG', 'Cairo'],
+    ['eg', 'Al Mansurah', 'EG', 'Mansoura'],
+    ['EG', sent('Al Manşūrah'), 'EG', 'Mansoura'],
+    ['EG', 'Madinat Sittah Uktubar', 'EG', '6th of October'],
+    ['EG', 'Bilbeis', 'EG', 'Bilbeis'],
+    ['SA', sent('Jiddah'), 'SA', 'Jiddah'],
+    ['BR', sent('São Paulo'), 'BR', 'São Paulo'],
+    // Egypt's names are Egypt's: a Cairo in another country is not ours.
+    ['US', 'Al Mansurah', 'US', 'Al Mansurah'],
+    ['EG', undefined, 'EG', null],
+  ])('%s %s is %s %s', (country, city, c, n) => {
+    expect(placeOf(country, city)).toEqual({ country: c, city: n });
+  });
+
+  it.each([
+    [undefined, 'Cairo'],
+    ['', 'Cairo'],
+    ['XX', 'Cairo'],
+    ['T1', 'Cairo'],
+    ['EGY', 'Cairo'],
+    ['<b', 'Cairo'],
+  ])('no country, no place: %s', (country, city) => {
+    expect(placeOf(country, city)).toEqual({ country: null, city: null });
+  });
+
+  it.each([
+    PHONE,
+    '30.0444, 31.2357',
+    'a@b.co',
+    '<script>x</script>',
+    'x'.repeat(61),
+    '   ',
+    '11511',
+  ])('%s is not the name of a city', (city) => {
+    expect(placeOf('EG', city)).toEqual({ country: 'EG', city: null });
   });
 });

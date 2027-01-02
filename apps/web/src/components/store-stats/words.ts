@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { localName } from '@/lib/localized-name';
 import { formatMoney, formatNumber } from '@/lib/numbers';
-import type { ShopStatField, ShopStatsProductName, ShopStatsStop } from '@/shared-contract/shop-stats';
+import { shopStatCity, type ShopStatField, type ShopStatsProductName, type ShopStatsStop } from '@/shared-contract/shop-stats';
 
 /** Sites by the name everybody calls them, the same in both languages. Any other is shown by its address. */
 const SITES: Record<string, string> = {
@@ -31,6 +31,9 @@ export function useStatWords() {
       return t.has(key as never) ? t(key as never) : code;
     };
     const pageKey = (page: string) => (page === '/' ? 'home' : page.replace(/^\//, ''));
+    const regions = new Intl.DisplayNames([locale], { type: 'region', fallback: 'code' });
+    const country = (code: string | null) => (code && /^[A-Z]{2}$/.test(code) ? (regions.of(code) ?? code) : t('places.unknown'));
+    const city = (name: string | null) => (name ? (locale === 'ar' ? (shopStatCity(name)?.nameAr ?? name) : name) : t('places.cityUnknown'));
     const product = (p: ShopStatsProductName | null | undefined) => localName(p, locale) || t('products.deleted');
     const fields = (list: readonly (ShopStatField | string)[]) =>
       list.map((f) => word('field', f)).join(locale === 'ar' ? '، ' : ', ');
@@ -43,6 +46,14 @@ export function useStatWords() {
       sort: (code: string) => word('sort', code),
       fields,
       product,
+      country,
+      city,
+      /** Where one visit was: "Cairo", "Riyadh, Saudi Arabia", "Egypt", or that it is not known. */
+      place: (v: { country: string | null; city: string | null }) => {
+        if (!v.country) return t('places.unknown');
+        if (!v.city) return country(v.country);
+        return v.country === 'EG' ? city(v.city) : t('pair', { a: isolate(v.city), b: isolate(country(v.country)) });
+      },
       /** A page by its own name: "Category: Helmets", "A product", "Cart". */
       page: (page: string, about?: { category?: { name: string | null; nameAr: string | null } | null; product?: ShopStatsProductName | null }) => {
         const category = localName(about?.category, locale);

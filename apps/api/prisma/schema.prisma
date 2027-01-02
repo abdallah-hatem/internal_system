@@ -2697,6 +2697,9 @@ model ShopVisit {
   /// 'phone' | 'tablet' | 'computer', read from the browser's name, which is not kept.
   device        String
   browser       String
+  /// Where the connection appears to be (§25, 2027-01-02): two letters, and a city. Cloudflare's guess, never the address.
+  country       String?
+  city          String?
   /// The referring site's host only.
   referrer      String?
   utmSource     String?            @map("utm_source")

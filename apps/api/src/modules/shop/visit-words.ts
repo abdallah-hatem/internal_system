@@ -1,4 +1,7 @@
-import type { ShopDevice } from '../../shared-contract/shop-stats';
+import {
+  shopStatCity,
+  type ShopDevice,
+} from '../../shared-contract/shop-stats';
 
 /**
  * What may be kept of the few free texts a visit carries, and what a browser's name tells before it is let go
@@ -116,4 +119,40 @@ export function deviceOf(userAgent = '', touch = false): ShopDevice {
   if (/iPhone|iPod|Mobile|Windows Phone/i.test(userAgent)) return 'phone';
   // An iPad asks for the desktop site by default and says it is a Mac; no Mac has a touch screen.
   return touch && /Macintosh/.test(userAgent) ? 'tablet' : 'computer';
+}
+
+export interface VisitPlace {
+  country: string | null;
+  city: string | null;
+}
+export const NOWHERE: VisitPlace = { country: null, city: null };
+
+/**
+ * Where Cloudflare thinks the connection is (§25, owner 2027-01-02), from the two headers it adds. The gateway lets them
+ * through only when Cloudflare brought them. XX is "not known" and T1 is Tor, which is nowhere. A city of Egypt is kept
+ * under one name, however it is spelled; no city is kept without its country.
+ */
+export function placeOf(
+  country: string | undefined,
+  city: string | undefined,
+): VisitPlace {
+  const code = country?.trim().toUpperCase() ?? '';
+  if (!/^[A-Z]{2}$/.test(code) || code === 'XX') return NOWHERE;
+  // The name comes as UTF-8, and Node reads a header one byte a letter.
+  const bytes = Buffer.from(city ?? '', 'latin1').toString('utf8');
+  const name = (bytes.includes('\uFFFD') ? (city ?? '') : bytes)
+    .normalize('NFC')
+    .trim();
+  const fine =
+    /^[\p{L}\p{M}\p{N} .,'’()-]{2,60}$/u.test(name) &&
+    /\p{L}/u.test(name) &&
+    !/\d{3}/.test(name);
+  return {
+    country: code,
+    city: !fine
+      ? null
+      : code === 'EG'
+        ? (shopStatCity(name)?.name ?? name)
+        : name,
+  };
 }

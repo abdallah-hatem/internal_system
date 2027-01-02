@@ -25,6 +25,8 @@ Two random numbers: one kept on the device (the **visitor**), one for the **visi
   delivery details filled in (that they are, never what they say); a field that was missing or wrong, by its name; a
   refusal, by its code; an order placed; an InstaPay picture sent.
 
+- **Where it seems to come from:** the country and the city of the internet connection (owner 2027-01-02, below).
+
 ### What is never recorded
 
 Name, phone, address, email, map point, notes, anything typed at checkout, an order's number, the key in a
@@ -38,6 +40,26 @@ is dropped, and so is any product or category that is not the shop's.
 - **A visit is not tied to its order.** Neither row holds the other's number. The visit does keep when the order was
   placed, its total and its products, so somebody with the database open could guess which order it was; the office
   shows no such link.
+
+### Where they were
+
+Owner 2027-01-02: "in store stats can i add more details ? like location where a customer opened the site from ?"; of
+three designs he picked the map of Egypt. **DECIDED:** the country and the city are kept, the IP address never, and the
+Privacy page says so. The rest is **GUESS**:
+
+- **It is Cloudflare's guess, from the connection.** Phones on mobile data often show as Cairo, and a VPN shows its own
+  country. The card says it is rough. Cloudflare sends it with each request when "Add visitor location headers" is on
+  (Rules → Managed Transforms). Off, visits have a country and no city.
+- **Nobody can write it himself.** The gateway lets the two headers through only on the store's own name and only when
+  Cloudflare brings them, and drops the finer ones (the point on the map, the postcode). The page sends nothing about it.
+- **The first place heard is the visit's place.** Moving from Wi-Fi to mobile data does not change it.
+- **Not known** is its own line, last: visits from before 2027-01-02, and connections Cloudflare cannot place. A visit in
+  Egypt without a city is "City not known".
+- **One name for each city of Egypt** (`SHOP_STAT_CITIES`), with its Arabic name and its place on the map, however
+  Cloudflare spells it. A city that is not on that list is in the table under the name it came with, not on the map.
+- The table lists Egypt's cities only; other countries are counted whole. "Visits" is a share of all visits; "Cart" and
+  "Ordered" are shares of that city's visits.
+- The place is not tied to an order, and the order's own address is never read for it.
 
 ### For how long
 

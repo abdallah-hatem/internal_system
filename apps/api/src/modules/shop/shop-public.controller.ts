@@ -38,6 +38,7 @@ import { ShopCatalogueService } from './shop-catalogue.service';
 import { ShopOrdersService } from './shop-orders.service';
 import { ShopSettingsService } from './shop-settings.service';
 import { ShopVisitsService } from './shop-visits.service';
+import { placeOf } from './visit-words';
 
 const TEN_MINUTES = 10 * 60 * 1000;
 
@@ -211,7 +212,11 @@ export class ShopPublicController {
   @ApiOperation({ summary: 'Count what was done in a visit to the store' })
   async visit(@Body() body: unknown, @Req() req: Request) {
     return {
-      data: await this.visits.receive(body, req.get('user-agent')),
+      data: await this.visits.receive(
+        body,
+        req.get('user-agent'),
+        placeOf(req.get('cf-ipcountry'), req.get('cf-ipcity')),
+      ),
     };
   }
 

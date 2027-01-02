@@ -113,7 +113,7 @@ On your phone or computer
 The site remembers your cart, your language, light or dark, and your last order numbers. If you order without an account, it also remembers the name, mobile number, address and email of your last order for 180 days, so you do not type them again. You can remove them at checkout: press Forget them. If you sign in, it also keeps you signed in. We use no advertising cookies, and nothing follows you to other sites.
 
 How we count visits
-We count visits, the pages opened, the buttons pressed, the words searched for, what is put in the cart, the site you came from and the kind of phone or computer, to make the shop better. For this your device keeps a random number. It is never kept with your name, mobile number, address or order number. We do this ourselves, with no advertising or statistics company. We delete the details after 180 days, and the summary of each visit after 13 months.
+We count visits, the pages opened, the buttons pressed, the words searched for, what is put in the cart, the site you came from and the kind of phone or computer, to make the shop better. For this your device keeps a random number. It is never kept with your name, mobile number, address or order number. We also keep the country and city your connection appears to come from, never your exact location or your internet address. We do this ourselves, with no advertising or statistics company. We delete the details after 180 days, and the summary of each visit after 13 months.
 
 How long we keep it
 We keep order records for our accounts and for returns.
@@ -142,7 +142,7 @@ Message us to see your data, correct it or ask us to delete it. We delete what w
 يتذكر الموقع سلتك ولغتك والمظهر الفاتح أو الداكن وأرقام طلباتك الأخيرة. وإذا طلبت دون حساب، يتذكر أيضًا اسمك ورقم هاتفك وعنوانك وبريدك الإلكتروني من طلبك الأخير لمدة 180 يومًا، حتى لا تكتبها مرة أخرى. ويمكنك مسحها من صفحة إتمام الطلب. وإذا سجّلت الدخول، يبقيك مسجّلًا. لا نستخدم ملفات إعلانات، ولا نتتبعك في المواقع الأخرى.
 
 كيف نحصي الزيارات
-نحصي الزيارات والصفحات المفتوحة والأزرار المضغوطة وكلمات البحث وما يوضع في السلة والموقع الذي جئت منه ونوع الجهاز، لتحسين المتجر. ولهذا يحتفظ جهازك برقم عشوائي، ولا نحفظه أبدًا مع اسمك أو رقم هاتفك أو عنوانك أو رقم طلبك. نفعل ذلك بأنفسنا، دون أي شركة إعلانات أو إحصاءات. ونحذف التفاصيل بعد 180 يومًا، وملخص كل زيارة بعد 13 شهرًا.
+نحصي الزيارات والصفحات المفتوحة والأزرار المضغوطة وكلمات البحث وما يوضع في السلة والموقع الذي جئت منه ونوع الجهاز، لتحسين المتجر. ولهذا يحتفظ جهازك برقم عشوائي، ولا نحفظه أبدًا مع اسمك أو رقم هاتفك أو عنوانك أو رقم طلبك. ونحفظ أيضًا الدولة والمدينة اللتين يبدو أن اتصالك منهما، ولا نحفظ موقعك الدقيق أو عنوان اتصالك بالإنترنت أبدًا. نفعل ذلك بأنفسنا، دون أي شركة إعلانات أو إحصاءات. ونحذف التفاصيل بعد 180 يومًا، وملخص كل زيارة بعد 13 شهرًا.
 
 مدة الاحتفاظ بالبيانات
 نحتفظ بسجلات الطلبات من أجل حساباتنا ومن أجل الإرجاع.
@@ -303,6 +303,16 @@ export const PAGES_EARLIER: Partial<
 /** The same pages, as they said it before: one change at a time, the newest first. */
 const asItWas: Partial<Record<keyof typeof SHOP_PAGES, string>> = {};
 for (const [page, now, before] of [
+  [
+    'privacyEn',
+    ' We also keep the country and city your connection appears to come from, never your exact location or your internet address.',
+    '',
+  ],
+  [
+    'privacyAr',
+    ' ونحفظ أيضًا الدولة والمدينة اللتين يبدو أن اتصالك منهما، ولا نحفظ موقعك الدقيق أو عنوان اتصالك بالإنترنت أبدًا.',
+    '',
+  ],
   [
     'privacyEn',
     `We keep order records for our accounts and for returns.
