@@ -19,6 +19,10 @@ cities with their visits, carts and orders, and the countries. The city also sta
 ordering and in its window. It is Cloudflare's rough guess; the IP address is never kept; the Privacy page says both.
 Only visits from now on have it. Guesses are marked in §25.
 
+**The guides have their names in Store stats** — 2027-01-02, owner: "what is Another page ?", then "yes fix the guides names and ship".
+Each guide is counted by its title, the list of guides is its own page, and an address the store does not have is "Page
+not found" (§25). Older visits stay "Another page".
+
 ---
 
 **What is still to pay, on the dashboard, and bills that repeat** — 2027-01-01, owner: "can this be a section or added somehow to the

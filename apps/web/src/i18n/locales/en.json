@@ -5168,7 +5168,11 @@
       "terms": "Terms",
       "other": "Another page",
       "category": "Category: {name}",
-      "product": "Product: {name}"
+      "product": "Product: {name}",
+      "guides": "Guides",
+      "guide": "A guide",
+      "not-found": "Page not found",
+      "guideNamed": "Guide: {name}"
     },
     "button": {
       "add_to_cart": "Add to cart",

@@ -361,11 +361,11 @@ describe('the lists', () => {
     expect(pages).toHaveLength(5);
     expect(pages[0]).toBe('Home page15613121 s38');
     expect(pages[2]).toContain('Category: Helmets');
-    fireEvent.click(within(screen.getByTestId('stats-pages')).getByRole('button', { name: 'Show all 11' }));
+    fireEvent.click(within(screen.getByTestId('stats-pages')).getByRole('button', { name: 'Show all 14' }));
     const all = await table('stats-pages');
-    expect(all).toHaveLength(11);
+    expect(all).toHaveLength(14);
     // A page nobody's time was measured on has none, not zero seconds.
-    expect(all[10]).toBe('Another page11—1');
+    expect(all[13]).toBe('Another page11—1');
   });
 
   it('searches keep the order the API chose: nothing found first, though others were searched more', async () => {
@@ -470,5 +470,24 @@ describe('where visits were', () => {
     expect(screen.getAllByTestId('left-place').map(plain)).toEqual(['Cairo', 'Riyadh, Saudi Arabia', 'Egypt', 'Not known']);
     fireEvent.click(screen.getAllByTestId('left-visit')[0]);
     expect(plain(await screen.findByTestId('visit-story'))).toContain('CityCairo');
+  });
+});
+
+describe('the guides among the pages', () => {
+  it.each([
+    ['en', 'Guide: How to choose a Bluetooth headset for your helmet', 'Guides', 'Page not found'],
+    ['ar', 'دليل: كيف تختار سماعة بلوتوث لخوذتك', 'الأدلة', 'صفحة غير موجودة'],
+  ] as const)('%s: each by its title, and a page that is not there by what it is', async (locale, ...names) => {
+    open('', locale);
+    const table = await screen.findByTestId('stats-pages');
+    fireEvent.click(within(table).getByRole('button', { name: /14/ }));
+    for (const name of names) expect(plain(table)).toContain(name);
+  });
+
+  it('is named in a visit too', async () => {
+    story = makeStory({ events: [{ ...makeStory().events[0], product: null, page: '/guide', target: 'choose-helmet-headset' }] });
+    open();
+    fireEvent.click((await screen.findAllByTestId('left-visit'))[0]);
+    expect(plain(await screen.findByTestId('story-step'))).toContain('Guide: How to choose a Bluetooth headset for your helmet');
   });
 });

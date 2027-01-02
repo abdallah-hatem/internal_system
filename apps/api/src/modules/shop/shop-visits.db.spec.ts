@@ -524,6 +524,27 @@ suite('counting visits to the store (Postgres)', () => {
     expect(v.step).toBe(0);
   });
 
+  it('knows a guide by the list of them: any other is a page that is not there', async () => {
+    const id = visitId();
+    await send(id, [
+      ev('page', 4, { page: '/guides' }),
+      ev('page', 3, { page: '/guide', slug: 'choose-helmet-headset' }),
+      ev('look', 2, { page: '/guide', slug: 'choose-helmet-headset', ms: 9 }),
+      ev('page', 2, { page: '/guide', slug: 'ahmed-hassan' }),
+      ev('page', 1, { page: '/guide' }),
+      ev('page', 0, { page: '/order', slug: 'choose-helmet-headset' }),
+    ]);
+    const v = await read(id);
+    expect(v.events.map((e) => [e.page, e.target])).toEqual([
+      ['/guides', null],
+      ['/guide', 'choose-helmet-headset'],
+      ['/guide', 'choose-helmet-headset'],
+      ['/not-found', null],
+      ['/not-found', null],
+      ['/order', null],
+    ]);
+  });
+
   // ─── Orders ──────────────────────────────────────────────────────────────
 
   const order = (total = '2576.00') => ({

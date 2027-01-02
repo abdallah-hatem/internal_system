@@ -140,11 +140,18 @@ describe('pages', () => {
     await open('/en/order/SF-1234567?phone=01012345678');
     for (const p of ['/ar/confirm/SF-1234567', '/ar/account', '/en/some/thing-else', '/ar/c/helmets']) stats.openedPage(p, 'featured');
     await later();
-    expect(of('page').map((e) => [e.page, e.slug])).toEqual([['/order', undefined], ['/confirm', undefined], ['/account', undefined], ['other', undefined], ['/c', 'helmets']]);
+    expect(of('page').map((e) => [e.page, e.slug])).toEqual([['/order', undefined], ['/confirm', undefined], ['/account', undefined], ['/not-found', undefined], ['/c', 'helmets']]);
     // The random ids are left out: one of them can hold "0101" by chance.
     const sent = JSON.stringify(calls).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id');
     expect(sent).toContain('"page":"/order"');
     expect(sent).not.toMatch(/1234567|0101|thing-else/);
+  });
+
+  it('a guide is that guide, the list of them is a page of its own', async () => {
+    await open('/en/guides');
+    for (const p of ['/en/guides/choose-helmet-headset', '/ar/guides/choose-helmet-headset', '/en/guides/']) stats.openedPage(p, 'featured');
+    await later();
+    expect(of('page').map((e) => [e.page, e.slug])).toEqual([['/guides', undefined], ['/guide', 'choose-helmet-headset'], ['/guides', undefined]]);
   });
 
   it('drawn twice, or in the other language, is one opening', async () => {

@@ -99,7 +99,7 @@ export function VisitStory({ visit, words, onClose }: { visit: ShopStatsVisit; w
         // A product and a category by their own names; any other page by what it is called.
         if (e.product) return t('story.page', { page: product });
         if (e.category) return t('story.page', { page: isolate(localName(e.category, words.locale) || words.page('/c')) });
-        return t('story.plain', { page: words.page(e.page ?? 'other') });
+        return t('story.plain', { page: words.page(e.page ?? 'other', { guide: e.page === '/guide' ? e.target : null }) });
       case 'button':
         return t('story.button', { button: words.button(e.target ?? '') });
       case 'add':

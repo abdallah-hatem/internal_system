@@ -221,7 +221,8 @@ export function pageOf(pathname: string): { page: ShopStatPage; slug?: string } 
   if (name === 'product-preview') return null;
   if (!name) return { page: '/' };
   if (name === 'c' || name === 'p') return { page: `/${name}`, slug };
-  return { page: PAGES.find((p) => p === `/${name}`) ?? 'other' };
+  if (name === 'guides') return slug ? { page: '/guide', slug } : { page: '/guides' };
+  return { page: PAGES.find((p) => p === `/${name}`) ?? '/not-found' };
 }
 
 export function openedPage(pathname: string, sortedBy: string) {

@@ -5168,7 +5168,11 @@
       "terms": "الشروط",
       "other": "صفحة أخرى",
       "category": "قسم: {name}",
-      "product": "منتج: {name}"
+      "product": "منتج: {name}",
+      "guides": "الأدلة",
+      "guide": "دليل",
+      "not-found": "صفحة غير موجودة",
+      "guideNamed": "دليل: {name}"
     },
     "button": {
       "add_to_cart": "أضف إلى السلة",

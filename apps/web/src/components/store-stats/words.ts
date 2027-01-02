@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { localName } from '@/lib/localized-name';
 import { formatMoney, formatNumber } from '@/lib/numbers';
-import { shopStatCity, type ShopStatField, type ShopStatsProductName, type ShopStatsStop } from '@/shared-contract/shop-stats';
+import { shopStatCity, shopStatGuide, type ShopStatField, type ShopStatsProductName, type ShopStatsStop } from '@/shared-contract/shop-stats';
 
 /** Sites by the name everybody calls them, the same in both languages. Any other is shown by its address. */
 const SITES: Record<string, string> = {
@@ -55,10 +55,12 @@ export function useStatWords() {
         return v.country === 'EG' ? city(v.city) : t('pair', { a: isolate(v.city), b: isolate(country(v.country)) });
       },
       /** A page by its own name: "Category: Helmets", "A product", "Cart". */
-      page: (page: string, about?: { category?: { name: string | null; nameAr: string | null } | null; product?: ShopStatsProductName | null }) => {
+      page: (page: string, about?: { category?: { name: string | null; nameAr: string | null } | null; product?: ShopStatsProductName | null; guide?: string | null }) => {
         const category = localName(about?.category, locale);
         if (category) return t('page.category', { name: isolate(category) });
         if (about?.product) return t('page.product', { name: isolate(product(about.product)) });
+        const guide = localName(shopStatGuide(about?.guide), locale);
+        if (guide) return t('page.guideNamed', { name: isolate(guide) });
         return word('page', pageKey(page));
       },
       /** What they were on, and what of it: "Phone, Facebook". */

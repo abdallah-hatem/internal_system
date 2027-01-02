@@ -353,6 +353,7 @@ export class ShopStatsService {
       {
         page: ShopStatPage;
         category: string | null;
+        guide: string | null;
         opened: number;
         visits: number;
         visitors: number;
@@ -362,11 +363,12 @@ export class ShopStatsService {
     >`
       WITH seen AS (
         SELECT e.visit_id, v.visitor_id, e.name, e.page, e.category, e.ms,
+               CASE WHEN e.page = '/guide' THEN e.target END AS guide,
                row_number() OVER (PARTITION BY e.visit_id, e.name ORDER BY e.at DESC, e.seq DESC) AS back
           FROM shop_visit_events e JOIN shop_visits v ON v.id = e.visit_id
          WHERE v.started_at >= ${span.from} AND v.started_at < ${span.until} AND e.name IN ('page', 'look')
       )
-      SELECT page, category,
+      SELECT page, category, guide,
              (count(*) FILTER (WHERE name = 'page'))::int AS opened,
              (count(DISTINCT visit_id) FILTER (WHERE name = 'page'))::int AS visits,
              (count(DISTINCT visitor_id) FILTER (WHERE name = 'page'))::int AS visitors,
@@ -374,9 +376,9 @@ export class ShopStatsService {
                / NULLIF(count(DISTINCT visit_id) FILTER (WHERE name = 'look'), 0))::float8 AS ms,
              (count(*) FILTER (WHERE name = 'page' AND back = 1))::int AS left
         FROM seen
-       GROUP BY page, category
+       GROUP BY page, category, guide
       HAVING count(*) FILTER (WHERE name = 'page') > 0
-       ORDER BY visits DESC, opened DESC, page, category
+       ORDER BY visits DESC, opened DESC, page, category, guide
        LIMIT ${MOST}`;
     const names = await this.categoryNames(
       rows.flatMap((r) => r.category ?? []),

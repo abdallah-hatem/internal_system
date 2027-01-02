@@ -331,6 +331,7 @@ suite("the store's statistics (Postgres)", () => {
       {
         page: '/',
         category: null,
+        guide: null,
         opened: 3,
         visits: 2,
         visitors: 1,
@@ -341,6 +342,7 @@ suite("the store's statistics (Postgres)", () => {
       {
         page: '/c',
         category: { slug: category, name: `Bags ${tag}`, nameAr: null },
+        guide: null,
         opened: 1,
         visits: 1,
         visitors: 1,
@@ -350,12 +352,38 @@ suite("the store's statistics (Postgres)", () => {
       {
         page: '/c',
         category: { slug: 'gone-since', name: null, nameAr: null },
+        guide: null,
         opened: 1,
         visits: 1,
         visitors: 1,
         averageMs: 9_000,
         left: 1,
       },
+    ]);
+  });
+
+  it('each guide is a line of its own, and a button on it is not another guide', async () => {
+    const d = '2013-06-11';
+    const on = (name: string, target: string, over = {}): Event => ({
+      name,
+      page: '/guide',
+      target,
+      ...over,
+    });
+    await visit(`${d}T09:00`, {}, [
+      { name: 'page', page: '/guides' },
+      on('page', 'choose-helmet-headset', { after: 1 }),
+      on('button', 'add_to_cart', { after: 1 }),
+      on('look', 'choose-helmet-headset', { ms: 40_000, after: 2 }),
+      on('page', 'choose-motorcycle-leg-bag', { after: 2 }),
+    ]);
+    const { pages } = await day(d);
+    expect(
+      pages.map((p) => [p.page, p.guide, p.opened, p.averageMs, p.left]),
+    ).toEqual([
+      ['/guide', 'choose-helmet-headset', 1, 40_000, 0],
+      ['/guide', 'choose-motorcycle-leg-bag', 1, null, 1],
+      ['/guides', null, 1, null, 0],
     ]);
   });
 

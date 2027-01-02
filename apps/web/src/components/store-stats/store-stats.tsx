@@ -222,7 +222,7 @@ function Breakdowns({ stats, words }: { stats: ShopStats; words: StatWords }) {
           icon={Eye}
           empty={t('pages.none')}
           rows={stats.pages}
-          rowKey={(r) => `${r.page} ${r.category?.slug ?? ''}`}
+          rowKey={(r) => `${r.page} ${r.category?.slug ?? r.guide ?? ''}`}
           name={(r) => words.page(r.page, r)}
           weight={(r) => r.visits}
           columns={[

@@ -86,6 +86,7 @@ Days are Cairo days, and **a visit belongs whole to the day it began**, even whe
 | Left without ordering | Put something in the cart or opened checkout, placed no order in that visit, and has gone. "Came back and ordered" marks one whose device ordered in a later visit |
 | Left in the cart | The last cart at the shop's own prices when it was counted, never a price the page sent |
 | Time on a page | How long one visit looked at it, on average: only while it is in front, and not after five minutes without a touch |
+| Guides, a guide | The list of guides, and each guide by its title (owner 2027-01-02). "Page not found" is an address the store does not have. Both were "Another page" until then, and older visits still say so |
 | Ended here | Visits whose last opened page this was, those who ordered included |
 | Added, ordered (products) | Visits that did, as a share of the visits that saw it |
 | Straight to the store | No site and no advert said where the visit came from: a typed or saved address, or an app that hides it |

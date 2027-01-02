@@ -31,9 +31,21 @@ export const SHOP_VISIT_HEADER = 'x-shop-visit';
 /** Every page, without what follows it in the address: `/order/SF-1234567` is `/order`. */
 export const SHOP_STAT_PAGES = [
   '/', '/products', '/c', '/p', '/cart', '/checkout', '/order', '/confirm', '/track', '/account', '/about',
-  '/delivery-returns', '/privacy', '/terms', 'other',
+  '/delivery-returns', '/privacy', '/terms', '/guides', '/guide', '/not-found',
+  // Until 2027-01-02 a guide and a page that is not there were both counted as this.
+  'other',
 ] as const;
 export type ShopStatPage = (typeof SHOP_STAT_PAGES)[number];
+
+/** The store's guides by their titles. A test in the store holds this to the guides themselves (`content/guides.ts`). */
+export const SHOP_STAT_GUIDES: readonly { slug: string; name: string; nameAr: string }[] = [
+  { slug: 'choose-helmet-headset', name: 'How to choose a Bluetooth headset for your helmet', nameAr: 'كيف تختار سماعة بلوتوث لخوذتك' },
+  { slug: 'compare-y20-y30-q58-max', name: 'Y20, Y20 MAX, Y30 or Q58 Max: which one is for you?', nameAr: 'Y20 أم Y20 MAX أم Y30 أم Q58 Max: أيها يناسبك؟' },
+  { slug: 'fit-headset-in-helmet', name: 'How to fit a Bluetooth headset in your helmet', nameAr: 'طريقة تركيب سماعة البلوتوث في الخوذة' },
+  { slug: 'water-resistance-ip-ratings', name: 'IPX6, IP56, IP67: what the numbers mean in the rain', nameAr: 'ماذا تعني IPX6 وIP56 وIP67 عند القيادة في المطر' },
+  { slug: 'choose-motorcycle-leg-bag', name: 'Leg bags for riders: how to choose and wear one', nameAr: 'حقائب الساق لراكبي الدراجات: كيف تختارها وترتديها' },
+];
+export const shopStatGuide = (slug: string | null | undefined) => SHOP_STAT_GUIDES.find((g) => g.slug === slug);
 
 /** A button by its own short name, never by the words on it. */
 export const SHOP_STAT_BUTTONS = [
@@ -221,7 +233,8 @@ export interface ShopStats {
   /** Visits not over yet: a touch less than SHOP_VISIT_IDLE_MINUTES ago. Nobody of these has left. */
   here: number;
   left: { visits: number; cartsEgp: string };
-  pages: { page: ShopStatPage; category: { slug: string; name: string | null; nameAr: string | null } | null; opened: number; visits: number; visitors: number; averageMs: number | null; left: number }[];
+  /** `guide`: which one, by its address, when the page is `/guide`. */
+  pages: { page: ShopStatPage; guide: string | null; category: { slug: string; name: string | null; nameAr: string | null } | null; opened: number; visits: number; visitors: number; averageMs: number | null; left: number }[];
   products: { product: ShopStatsProductName; seen: number; added: number; ordered: number }[];
   buttons: { button: ShopStatButton; presses: number; visitors: number }[];
   sources: { source: string | null; visits: number; ordered: number }[];
@@ -293,7 +306,7 @@ export interface ShopStatsVisitStory extends ShopStatsVisit {
     page: ShopStatPage | null;
     product: ShopStatsProductName | null;
     category: { name: string | null; nameAr: string | null } | null;
-    /** A button, a sort, a refusal, fields (comma between), or the way an order is paid. */
+    /** A guide, a button, a sort, a refusal, fields (comma between), or the way an order is paid. */
     target: string | null;
     words: string | null;
     /** Pieces of the product, results of a search, or pieces in the cart. */

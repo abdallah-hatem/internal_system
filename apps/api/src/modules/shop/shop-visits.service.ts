@@ -15,6 +15,7 @@ import {
   SHOP_VISIT_MAX_BYTES,
   SHOP_VISIT_MONTHS,
   shopVisitBatchSchema,
+  shopStatGuide,
   shopVisitEventSchema,
   type ShopVisitEvent,
 } from '../../shared-contract/shop-stats';
@@ -275,7 +276,11 @@ export class ShopVisitsService {
       switch (e.name) {
         case 'page':
         case 'look': {
+          // A guide that is not one of ours is a page that is not there.
+          const guide = e.page === '/guide' ? shopStatGuide(e.slug) : undefined;
           const place = {
+            page: e.page === '/guide' && !guide ? '/not-found' : e.page,
+            target: guide?.slug,
             productId: e.page === '/p' ? bySlug.get(e.slug ?? '') : undefined,
             category:
               e.page === '/c' && e.slug && shown.has(e.slug)

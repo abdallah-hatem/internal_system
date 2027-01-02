@@ -37,7 +37,7 @@ export const emptyStats: ShopStats = {
   refusals: [],
 };
 
-const page = (name: ShopStats['pages'][number]['page'], opened: number, visits: number, visitors: number, averageMs: number | null, left: number, category: ShopStats['pages'][number]['category'] = null) => ({ page: name, category, opened, visits, visitors, averageMs, left });
+const page = (name: ShopStats['pages'][number]['page'], opened: number, visits: number, visitors: number, averageMs: number | null, left: number, category: ShopStats['pages'][number]['category'] = null) => ({ page: name, guide: null, category, opened, visits, visitors, averageMs, left });
 
 export const fullStats: ShopStats = {
   ...emptyStats,
@@ -66,6 +66,9 @@ export const fullStats: ShopStats = {
     page('/delivery-returns', 14, 12, 12, 52_000, 3),
     page('/order', 11, 7, 7, 65_000, 5),
     page('/track', 4, 4, 4, 9_000, 2),
+    { ...page('/guide', 3, 3, 3, 70_000, 1), guide: 'choose-helmet-headset' },
+    page('/guides', 2, 2, 2, 8_000, 0),
+    page('/not-found', 1, 1, 1, 1_000, 1),
     page('other', 1, 1, 1, null, 1),
   ],
   products: [
